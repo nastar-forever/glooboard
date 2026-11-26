@@ -1,0 +1,115 @@
+/* GLOBAL */
+:root {
+    --a-color: #2B63FF;
+    --b-color: #FF2B36;
+    --c-color: #179C3D;
+    --d-color: #FF912B;
+    --bg-color: #FFFBF2;
+    --primary-color: #FFF5DF;
+    --secondary-color: #FFCBC2;
+    --tertiary-color: #C9C0AC;
+    --standard-fonts: "JetBrains Mono", "Consolas", "Times New Roman";
+    --heading-fonts: "Doto", "Times New Roman"
+}
+
+body {
+    font-family: var(--standard-fonts);
+    background-color: var(--bg-color);
+}
+
+h1 {
+    font-size: 4vh;
+    font-family: var(--heading-fonts);
+    font-weight: bolder;
+    margin: 1vh;
+    margin-left: 1.2vw;
+    margin-right: 1.2vw;
+}
+
+p {
+    font-size: 1.8vh;
+}
+
+/* COLOR */
+.a-color {
+    color: var(--a-color)
+}
+.b-color {
+    color: var(--b-color);
+}
+.c-color {
+    color: var(--c-color);
+}
+.d-color {
+    color: var(--d-color);
+}
+
+/* TITLES */
+.mainscreen-title {
+    margin-top: 2vh;
+    max-width: 55vw;
+}
+
+.mainscreen-subtitle {
+    font-size: 3vh;
+}
+
+/* LAYOUT */
+.flex-row {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+}
+
+.flex-column {
+    display: flex;
+    flex-direction: column;
+}
+
+.fix {
+    position: fixed;
+}
+
+.screen-center {
+    left: 50%;
+}
+
+.screen-bottom {
+    bottom: 5%;
+}
+
+.centrify {
+    transform: translate(-50%, -50%);
+}
+
+.no-margin {
+    margin: 0;
+}
+
+/* DECORS */
+.cellular-outline {
+    border: none;
+    outline: 3px dashed var(--secondary-color);
+    background-color: var(--primary-color);
+    border-radius: 0.7vh;
+}
+
+/* FIELDS */
+.nav {
+    padding: 1.5vh;
+    padding-left: 1vw;
+    padding-right: 1vw;
+    border: 1px solid black;
+    border-radius: 1vh;
+
+    column-gap: 1.5vw;
+}
+
+.standard-input {
+    min-width: 9vw;
+    min-height: 5vh;
+    font-size: 1vw;
+    font-family: var(--standard-fonts);
+    font-weight: bold;
+}
