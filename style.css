@@ -9,7 +9,7 @@
     --secondary-color: #FFCBC2;
     --tertiary-color: #C9C0AC;
     --standard-fonts: "JetBrains Mono", "Consolas", "Times New Roman";
-    --heading-fonts: "Doto", "Times New Roman"
+    --heading-fonts: "Doto", "Times New Roman";
 }
 
 body {
@@ -112,4 +112,125 @@ p {
     font-size: 1vw;
     font-family: var(--standard-fonts);
     font-weight: bold;
+}
+
+
+/* NOTE */
+.note {
+    --rotation: 0deg;
+    --timeout: 10000ms; /* Would be changed by JS agent */
+    --note-color: var(--a-color);
+
+    position: fixed;
+    width: 100px;
+    height: 100px;
+    z-index: 0;
+
+    background-color: var(--note-color);
+    transform-origin: top left;
+    transform: rotate(var(--rotation));
+}
+
+.note-progbar::before, .note-progbar::after {
+    display: none;
+    content: "";
+}
+
+.note.pending .note-progbar::before, .note.pending .note-progbar::after {
+    display: block;
+    position: absolute;
+    top: 110px;
+    height: 4px;
+}
+
+.note.pending .note-progbar::before {
+    background-color: var(--tertiary-color);
+    width: 100%;
+}
+
+.note.pending .note-progbar::after {
+    background-color: var(--c-color);
+}
+
+@keyframes note-progbar_fill {
+    from {width: 0%;}
+    to {width: 100%;}
+}
+
+.note.running .note-progbar::after {
+    animation: note-progbar_fill var(--timeout) linear forwards;
+}
+
+
+.note.holding {
+    opacity: 0.5;
+}
+
+@keyframes note_accepted {
+    0%   {
+        transform: rotate(var(--rotation)) scale(1);
+        background-color: var(--note-color);
+        opacity: 1;
+    }
+    
+    10%  {
+        transform: rotate(var(--rotation)) scale(1.05);
+        background-color: var(--c-color);
+        opacity: 0.7;
+    }
+
+    70%  {
+        transform: rotate(var(--rotation)) scale(1.1); 
+        background-color: var(--c-color);
+        opacity: 0.7;
+    }
+
+    100% {transform: rotate(var(--rotation)) scale(1);
+        background-color: var(--note-color);
+        opacity: 1;
+    }
+}
+
+.note.accepted {
+    animation: note_accepted 0.3s ease;
+}
+
+@keyframes note_rejected {
+    0% {
+        transform: translate(0, 0) rotate(var(--rotation)) scale(1);
+        background-color: var(--note-color);
+        opacity: 1;
+        animation-timing-function: ease-out;
+    }
+
+    12% {
+        transform: translate(0, -6px) rotate(calc(var(--rotation) - 3deg)) scale(1.06);
+        background-color: var(--b-color);
+        opacity: 0.9;
+        animation-timing-function: ease-in-out;
+    }
+
+    22% {
+        transform: translate(0, -2px) rotate(calc(var(--rotation) + 3deg)) scale(1.06);
+        animation-timing-function: ease-in-out;
+    }
+
+    32% {
+        transform: translate(0, 0) rotate(calc(var(--rotation) - 2deg)) scale(1.04);
+        background-color: var(--b-color);
+        opacity: 0.85;
+
+        /* Accelerate like gravity */
+        animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+
+    100% {
+        transform: translate(20px, 500px) rotate(calc(var(--rotation) + 18deg)) scale(0.95);
+        background-color: var(--b-color);
+        opacity: 0;
+    }
+}
+
+.note.rejected {
+    animation: note_rejected 1s ease forwards;
 }
