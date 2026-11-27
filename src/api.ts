@@ -20,7 +20,7 @@ export const enum POST_RESULT {
     Rejected // Rejected by the server
 }
 
-function _unimplemented(): StickNoteData {
+export function blank_sticknote(): StickNoteData {
     return {
         interface_version: INTERFACE_VERSION_LATEST,
         title: "Lorem ipsum",
@@ -31,7 +31,7 @@ function _unimplemented(): StickNoteData {
 }
 
 export function get_board(sincetime?: number): StickNoteData[] {
-    return [_unimplemented()];
+    return [blank_sticknote()];
 }
 
 export async function post(sticknote: StickNoteData, controller: AbortController): Promise<POST_RESULT> {

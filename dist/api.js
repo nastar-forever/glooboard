@@ -1,17 +1,19 @@
 ;
 ;
 export const INTERFACE_VERSION_LATEST = 0;
-function _unimplemented() {
+export const TIMEOUT_MS = 10_000;
+export function blank_sticknote() {
     return {
-        "interface_version": INTERFACE_VERSION_LATEST,
-        "title": "Lorem ipsum",
-        "author": "devs",
-        "styles": []
+        interface_version: INTERFACE_VERSION_LATEST,
+        title: "Lorem ipsum",
+        author: "devs",
+        rotation: 0,
+        styles: []
     };
 }
 export function get_board(sincetime) {
-    return [_unimplemented()];
+    return [blank_sticknote()];
 }
-export function upload(sticknote) {
-    return true;
+export async function post(sticknote, controller) {
+    return 0 /* POST_RESULT.Success */;
 }

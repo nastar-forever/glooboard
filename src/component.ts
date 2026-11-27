@@ -1,4 +1,3 @@
-import { createTaggedTemplateExpression } from "typescript/unstable/ast/factory";
 import { post, POST_RESULT, StickNoteData, TIMEOUT_MS } from "./api.js";
 
 export interface Rect {
@@ -7,6 +6,35 @@ export interface Rect {
     w: number;
     h: number;
 };
+
+export function retrieve<T extends Element>(selector: string): T {
+    const element = document.querySelector<T>(selector);
+
+    if (!element) {
+        throw new Error(`Missing element: ${selector}`);
+    }
+
+    return element;
+}
+
+export function retrieve_all<T extends Element>(
+    selector: string,
+    buffer?: T[]
+): NodeListOf<T> {
+    const elements = document.querySelectorAll<T>(selector);
+
+    if (elements.length <= 0) {
+        throw new Error(`Missing element(s): ${selector}`);
+    }
+
+    if (buffer) {
+        elements.forEach((el) => {
+            buffer.push(el);
+        })
+    }
+
+    return elements;
+}
 
 export function in_rect(posx: number, posy: number, width: number, height: number, rect: Rect): boolean {
     return (
@@ -142,6 +170,8 @@ export class BoardField {
             return false;
         }
 
+        this.button.disabled = true;
+
         this.holding_note = note;
         this.holding_note_el = this.create_note();
         this.board.appendChild(this.holding_note_el);
@@ -161,6 +191,13 @@ export class BoardField {
         this.holding_note_el.style.setProperty("--rotation", this.rotation + "deg");
     }
 
+    can_place(posx: number, posy: number, w: number, h: number) {
+        return (
+            this.whitelist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean) &&
+            !this.blacklist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean)
+        );
+    }
+
     update_pos(x: number, y: number) {
         const note_rect = new_rect(x, y, this.notewitdth, this.noteheight);
         const real_note_rect = this.viewport.scale_real(note_rect);
@@ -170,12 +207,7 @@ export class BoardField {
             return;
         }
 
-        const can_place = (
-            this.whitelist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean) &&
-            !this.blacklist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean)
-        );
-
-        if (can_place) {
+        if (this.can_place(posx, posy, w, h)) {
             this.holding_note_el.classList.remove(...this.cannot_place_classes);
         } else {
             this.holding_note_el.classList.add(...this.cannot_place_classes);
@@ -193,7 +225,7 @@ export class BoardField {
         this.holding_note_el.classList.remove(...this.holding_classes);
         this.holding_note_el.classList.add(...this.pending_classes);
         
-        this.button.disabled = true;
+        this.button.disabled = false;
         this.holding_note_el.style.setProperty("--timeout", String(TIMEOUT_MS));
 
         const controller = new AbortController();

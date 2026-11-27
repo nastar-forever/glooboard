@@ -124,6 +124,16 @@ p {
 
 
 /* NOTE */
+#boardfield {
+    width: 80vw;
+    background-color: var(--primary-color);
+    top: 50%;
+    left: 50%;
+    z-index: -1;
+
+    aspect-ratio: 16/7;
+}
+
 .note {
     --rotation: 0deg;
     --timeout: 10000ms; /* Would be changed by JS agent */
@@ -186,29 +196,29 @@ p {
     0%   {
         transform: rotate(var(--rotation)) scale(1);
         background-color: var(--note-color);
-        opacity: 1;
+        /* opacity: 1; */
     }
     
     10%  {
         transform: rotate(var(--rotation)) scale(1.05);
         background-color: var(--good-color);
-        opacity: 0.7;
+        /* opacity: 0.7; */
     }
 
     70%  {
         transform: rotate(var(--rotation)) scale(1.1); 
         background-color: var(--good-color);
-        opacity: 0.7;
+        /* opacity: 0.7; */
     }
 
     100% {transform: rotate(var(--rotation)) scale(1);
         background-color: var(--note-color);
-        opacity: 1;
+        /* opacity: 1; */
     }
 }
 
 .note.accepted {
-    animation: note_accepted 0.3s ease;
+    animation: note_accepted 0.15s ease;
 }
 
 @keyframes note_rejected {
