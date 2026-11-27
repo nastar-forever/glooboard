@@ -36,11 +36,39 @@
         <div class="note placed rejected" style="left: 600px;">
             <div class="note-progbar"></div>
         </div>
+
+        <div class="note holding cannot_place" style="left: 750px;">
+            <div class="note-progbar"></div>
+        </div>
+
+        <div class="note pending running" style="top: 300px; --rotation: -10deg;">
+            <div class="note-progbar"></div>
+        </div>
+
+        <div class="note placed" style="left: 150px; top: 300px; --rotation: -10deg;">
+            <div class="note-progbar"></div>
+        </div>
+
+        <div class="note holding" style="left: 300px; top: 300px; --rotation: -10deg;">
+            <div class="note-progbar"></div>
+        </div>
+
+        <div class="note placed accepted" style="left: 450px; top: 300px; --rotation: -10deg;">
+            <div class="note-progbar"></div>
+        </div>
+        
+        <div class="note placed rejected" style="left: 600px; top: 300px; --rotation: -10deg;">
+            <div class="note-progbar"></div>
+        </div>
+
+        <div class="note holding cannot_place" style="left: 750px; top: 300px; --rotation: -10deg;">
+            <div class="note-progbar"></div>
+        </div>
     </div>
 
     <div class="nav fix screen-center screen-bottom flex-row centrify">
         <div>Make sure you don't break the <a class="b-color" href="/rules/">rules</a></div>
-        <button class="cellular-outline standard-input" id="newnote">+ New Note</button>
+        <button class="cellular-outline standard-input" disabled="true" id="newnote">+ New Note</button>
     </div>
 
     <script type="module" src="dist/main.js"></script>
