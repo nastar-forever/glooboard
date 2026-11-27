@@ -159,10 +159,14 @@ export class BoardField {
         this.notes = [];
     }
 
-    private release() {
+    release(remove: boolean = false) {
+        if (remove && this.holding_note_el) {
+            this.holding_note_el.remove();
+        }
         this.holding_note_el = null;
         this.holding_note = null;
         this.rotation = 0;
+        this.button.disabled = false;
     }
 
     hand_note(note: StickNoteData, posx: number, posy: number): boolean {

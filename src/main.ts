@@ -33,7 +33,9 @@ const boardfield = new BoardField(
     ["pending"],
     ["placed", "accepted"],
     ["rejected"],
-    [bfrect_real]
+    [bfrect_real],
+    [],
+    1
 );
 
 
@@ -48,6 +50,16 @@ document.addEventListener("mousemove", (event: MouseEvent) => {
 document.addEventListener("wheel", (event: WheelEvent) => {
     boardfield.update_rot(event.deltaY);
 })
+
+document.addEventListener("keyup", (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement;
+
+    if (event.key !== "Escape" || target.closest("input, textarea, select, [contenteditable='true']")) {
+        return;
+    }
+
+    boardfield.release(true);
+});
 
 document.addEventListener("click", async (event: MouseEvent) => {
     const target = event.target as HTMLElement;

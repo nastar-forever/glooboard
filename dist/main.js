@@ -13,7 +13,7 @@ function new_note() {
     return note;
 }
 const viewport = new Viewport(1080, 427.5, window.innerWidth, window.innerHeight, bfrect_real.x, bfrect_real.y);
-const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_note, ["holding"], ["cannot_place"], ["pending"], ["placed", "accepted"], ["rejected"], [bfrect_real]);
+const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_note, ["holding"], ["cannot_place"], ["pending"], ["placed", "accepted"], ["rejected"], [bfrect_real], [], 1);
 newnote_bttn.addEventListener("click", (event) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
 });
@@ -22,6 +22,13 @@ document.addEventListener("mousemove", (event) => {
 });
 document.addEventListener("wheel", (event) => {
     boardfield.update_rot(event.deltaY);
+});
+document.addEventListener("keyup", (event) => {
+    const target = event.target;
+    if (event.key !== "Escape" || target.closest("input, textarea, select, [contenteditable='true']")) {
+        return;
+    }
+    boardfield.release(true);
 });
 document.addEventListener("click", async (event) => {
     const target = event.target;

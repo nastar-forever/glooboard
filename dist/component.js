@@ -129,10 +129,14 @@ export class BoardField {
         }
         this.notes = [];
     }
-    release() {
+    release(remove = false) {
+        if (remove && this.holding_note_el) {
+            this.holding_note_el.remove();
+        }
         this.holding_note_el = null;
         this.holding_note = null;
         this.rotation = 0;
+        this.button.disabled = false;
     }
     hand_note(note, posx, posy) {
         if (this.holding_note_el) {
@@ -153,6 +157,10 @@ export class BoardField {
         this.rotation += -mdelta * this.rotation_sens;
         this.holding_note_el.style.setProperty("--rotation", this.rotation + "deg");
     }
+    can_place(posx, posy, w, h) {
+        return (this.whitelist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean) &&
+            !this.blacklist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean));
+    }
     update_pos(x, y) {
         const note_rect = new_rect(x, y, this.notewitdth, this.noteheight);
         const real_note_rect = this.viewport.scale_real(note_rect);
@@ -160,9 +168,7 @@ export class BoardField {
         if (!this.holding_note_el) {
             return;
         }
-        const can_place = (this.whitelist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean) &&
-            !this.blacklist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean));
-        if (can_place) {
+        if (this.can_place(posx, posy, w, h)) {
             this.holding_note_el.classList.remove(...this.cannot_place_classes);
         }
         else {
