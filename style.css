@@ -20,16 +20,16 @@ body {
 }
 
 h1 {
-    font-size: 4vh;
+    font-size: clamp(1.5rem, 2vw, 2.5rem);
     font-family: var(--heading-fonts);
     font-weight: bolder;
-    margin: 1vh;
+    margin: 0.5rem;
     margin-left: 1.2vw;
     margin-right: 1.2vw;
 }
 
 p {
-    font-size: 1.8vh;
+    font-size: 1rem;
 }
 
 /* COLOR */
@@ -48,12 +48,12 @@ p {
 
 /* TITLES */
 .mainscreen-title {
-    margin-top: 2vh;
+    margin-top: 1rem;
     max-width: 55vw;
 }
 
 .mainscreen-subtitle {
-    font-size: 3vh;
+    font-size: clamp(1rem, 1.7vw, 2rem);
 }
 
 /* LAYOUT */
@@ -94,24 +94,24 @@ p {
     border: none;
     outline: 3px dashed var(--secondary-color);
     background-color: var(--primary-color);
-    border-radius: 0.7vh;
+    border-radius: 0.7rem;
 }
 
 /* FIELDS */
 .nav {
-    padding: 1.5vh;
-    padding-left: 1vw;
-    padding-right: 1vw;
+    padding: 1.5rem;
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
     border: 1px solid black;
-    border-radius: 1vh;
+    border-radius: 1rem;
 
-    column-gap: 1.5vw;
+    column-gap: 1.6rem;
 }
 
 .standard-input {
-    min-width: 9vw;
-    min-height: 5vh;
-    font-size: 1vw;
+    min-width: 10rem;
+    min-height: 2.7rem;
+    font-size: 1.1rem;
     font-family: var(--standard-fonts);
     font-weight: bold;
 }
