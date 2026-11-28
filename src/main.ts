@@ -107,7 +107,7 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
 });
 
 document.addEventListener("click", async (event: MouseEvent) => {
-    if (!active_posting || !boardfield.holding_note || !boardfield.holding_note_el) {
+    if (!active_posting || !boardfield.holding_note || !boardfield.holding_note_el || !boardfield.placeable) {
         return;
     }
 

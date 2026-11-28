@@ -70,7 +70,7 @@ document.addEventListener("keydown", (event) => {
     }
 });
 document.addEventListener("click", async (event) => {
-    if (!active_posting || !boardfield.holding_note || !boardfield.holding_note_el) {
+    if (!active_posting || !boardfield.holding_note || !boardfield.holding_note_el || !boardfield.placeable) {
         return;
     }
     if (!!boardfield.holding_note && !boardfield.holding_note.title.length) {

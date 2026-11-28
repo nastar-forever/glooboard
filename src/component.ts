@@ -104,7 +104,7 @@ export class BoardField {
     public holding_title_el: HTMLElement|null = null;
     public holding_note: StickNoteData|null = null;
     private rotation: number = 0;
-    private placeable: boolean = false;
+    public placeable: boolean = false;
 
     constructor(
         readonly viewport: Viewport,
