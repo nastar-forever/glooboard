@@ -10,7 +10,7 @@ export function blank_sticknote() {
     return {
         interface_version: INTERFACE_VERSION_LATEST,
         title: "Lorem ipsum",
-        author: "devs",
+        author: "@anonymous",
         rotation: rand_int(-15, 15),
         classes: [`variant-${choice(["a", "b"])}`]
     };
@@ -19,6 +19,7 @@ export function get_board(sincetime) {
     return [blank_sticknote()];
 }
 export async function post(sticknote, controller) {
+    // MOCK TEST GROUND
     await async_delay(500); // Simulate load
-    return 0 /* POST_RESULT.Success */;
+    return rand_int(1, 3) == 3 ? 2 /* POST_RESULT.Rejected */ : 0 /* POST_RESULT.Success */;
 }

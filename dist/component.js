@@ -62,6 +62,7 @@ export class Viewport {
         return [this.from_real(x), this.from_real(y)];
     }
 }
+;
 export class BoardField {
     viewport;
     board;
@@ -105,11 +106,11 @@ export class BoardField {
             this.whitelist_zones = [bound_to_rect(board.getBoundingClientRect())];
         }
     }
-    apply_note_data(note, data) {
-        note.style.setProperty("--title", data.title);
-        note.style.setProperty("--author", data.author);
-        note.style.setProperty("--rotation", data.rotation + "deg");
-        note.classList.add(...data.classes);
+    apply_note_data(elements, data) {
+        elements.authordiv.textContent = data.author;
+        elements.titlediv.textContent = data.title;
+        elements.notediv.style.setProperty("--rotation", data.rotation + "deg");
+        elements.notediv.classList.add(...data.classes);
     }
     release(remove = false) {
         if (remove) {
@@ -127,10 +128,13 @@ export class BoardField {
         }
         this.button.disabled = true;
         this.holding_note = note;
-        this.holding_note_el = this.create_note();
-        this.apply_note_data(this.holding_note_el, note);
+        const crret = this.create_note();
+        this.holding_note_el = crret.notediv;
+        this.apply_note_data(crret, note);
+        this.holding_note_el.classList.add(...this.holding_classes);
         this.board.appendChild(this.holding_note_el);
         this.update_pos(x, y);
+        this.holding_note.classes = [...this.holding_note_el.classList.values()];
         return true;
     }
     update_rot(mdelta) {
@@ -185,19 +189,19 @@ export class BoardField {
             clearTimeout(timeout_id);
         }
     }
-    _create_note_els(notes) {
+    _init_note_els(notes) {
         const notes_el = notes.map((dt) => this.create_note());
         notes_el.forEach((el, i) => {
-            this.board.appendChild(el);
+            this.board.appendChild(el.notediv);
             this.apply_note_data(el, notes[i]);
         });
     }
     set_notes(notes) {
         this.notes = notes;
-        this._create_note_els(notes);
+        this._init_note_els(notes);
     }
     extend_notes(notes) {
         this.notes.push(...notes);
-        this._create_note_els(notes);
+        this._init_note_els(notes);
     }
 }

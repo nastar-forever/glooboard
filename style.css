@@ -153,7 +153,6 @@ p {
 
     z-index: 0;
     position: absolute;
-    font-size: calc(1rem * var(--scale));
 
     left: calc(var(--x) * var(--scale) * 1px);
     top: calc(var(--y) * var(--scale) * 1px);
@@ -168,6 +167,19 @@ p {
     border: 1px solid var(--tertiary-v4-alpha-color);
 }
 
+.note-author {
+    font-size: calc(10px * var(--scale));
+}
+
+.note-title {
+    font-size: calc(13px * var(--scale));
+}
+
+.note-atcont {
+    align-items: flex-start;
+    padding: calc(5px * var(--scale));
+}
+
 .note.variant-a {
     --note-color: var(--a-color);
 }
@@ -179,6 +191,7 @@ p {
 .note-progbar::before, .note-progbar::after {
     display: none;
     content: "";
+    border-color: 1px solid var(--tertiary-v4-alpha-color);
 }
 
 .note.pending .note-progbar::before, .note.pending .note-progbar::after {
@@ -195,7 +208,7 @@ p {
 }
 
 .note.pending .note-progbar::after {
-    background-color: var(--c-color);
+    background-color: var(--note-color);
 }
 
 @keyframes note-progbar_fill {
@@ -284,5 +297,6 @@ p {
 }
 
 .note.rejected {
+    opacity: 1;
     animation: note_rejected 1s ease forwards;
 }

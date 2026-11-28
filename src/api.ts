@@ -9,7 +9,7 @@ export interface StickNoteData {
     readonly interface_version: number;
     readonly title: string;
     readonly author: string;
-    readonly classes: string[];
+    classes: string[];
     readonly rotation: number;
     readonly attachment?: Attachment;
 };
@@ -30,7 +30,7 @@ export function blank_sticknote(): StickNoteData {
     return {
         interface_version: INTERFACE_VERSION_LATEST,
         title: "Lorem ipsum",
-        author: "devs",
+        author: "@anonymous",
         rotation: rand_int(-15, 15),
         classes: [`variant-${choice(["a", "b"])}`]
     };
@@ -41,6 +41,7 @@ export function get_board(sincetime?: number): StickNoteData[] {
 }
 
 export async function post(sticknote: StickNoteData, controller: AbortController): Promise<POST_RESULT> {
+    // MOCK TEST GROUND
     await async_delay(500); // Simulate load
-    return POST_RESULT.Success;
+    return rand_int(1, 3) == 3 ? POST_RESULT.Rejected : POST_RESULT.Success;
 }

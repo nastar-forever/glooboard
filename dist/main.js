@@ -9,11 +9,24 @@ const newnote_bttn = retrieve("#newnote");
 const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 function new_note() {
     const note = document.createElement("div");
+    const at_cont = document.createElement("div");
+    const author = document.createElement("div");
+    const title = document.createElement("div");
     const progbar = document.createElement("div");
     note.classList.add("note");
-    note.classList.add("note-progbar");
+    at_cont.classList.add("flex-column", "note-atcont");
+    author.classList.add("note-author");
+    title.classList.add("note-title");
+    progbar.classList.add("note-progbar");
+    at_cont.appendChild(author);
+    at_cont.appendChild(title);
+    note.appendChild(at_cont);
     note.appendChild(progbar);
-    return note;
+    return {
+        notediv: note,
+        titlediv: title,
+        authordiv: author
+    };
 }
 const viewport = new Viewport(LOGICAL_W, bfrect_real.w);
 const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_note, ["holding"], ["cannot_place"], ["pending", "running"], ["placed", "accepted"], ["rejected"], [new_rect(0, 0, LOGICAL_W, LOGICAL_H)]);
