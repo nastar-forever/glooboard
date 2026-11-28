@@ -43,5 +43,5 @@ export function get_board(sincetime?: number): StickNoteData[] {
 export async function post(sticknote: StickNoteData, controller: AbortController): Promise<POST_RESULT> {
     // MOCK TEST GROUND
     await async_delay(500); // Simulate load
-    return rand_int(1, 3) == 3 ? POST_RESULT.Rejected : POST_RESULT.Success;
+    return POST_RESULT.Success;
 }
