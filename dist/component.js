@@ -88,7 +88,7 @@ export class BoardField {
     placeable = false;
     constructor(viewport, board, button, create_note, holding_classes, cannot_place_classes, pending_classes, placed_classes, rejected_classes, typing_classes = ["typing"], whitelist_zones = [], // IN LOGICAL
     blacklist_zones = [], // IN LOGICAL
-    max_title_length = 40, rotation_sens = 15, // degrees per wheel notch
+    max_title_length = 37, rotation_sens = 15, // degrees per wheel notch
     note_w = 100, // IN LOGICAL
     note_h = 100) {
         this.viewport = viewport;
@@ -246,7 +246,7 @@ export class BoardField {
             this.apply_note_data(el, notes[i]);
         });
     }
-    handle_key(event) {
+    handle_key(event, on_exit = () => { }) {
         if (!this.holding_note_el || event.ctrlKey || event.metaKey || event.altKey) {
             return false;
         }
@@ -257,6 +257,7 @@ export class BoardField {
                 }
                 else {
                     this.release(true);
+                    on_exit();
                 }
             }
             return true;
@@ -278,5 +279,30 @@ export class BoardField {
     extend_notes(notes) {
         this.notes.push(...notes);
         this._init_note_els(notes);
+    }
+}
+export class MouseFollower {
+    element;
+    offset_x;
+    offset_y;
+    default_display = "block";
+    constructor(element, offset_x, offset_y) {
+        this.element = element;
+        this.offset_x = offset_x;
+        this.offset_y = offset_y;
+        this.read_display();
+    }
+    read_display() {
+        this.default_display = this.element.style.getPropertyValue("display");
+    }
+    update(mx, my) {
+        this.element.style.setProperty("left", mx + this.offset_x + "px");
+        this.element.style.setProperty("top", my + this.offset_y + "px");
+    }
+    show(show) {
+        if (!show) {
+            this.read_display();
+        }
+        this.element.style.setProperty("display", show ? this.default_display : "none");
     }
 }

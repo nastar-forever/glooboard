@@ -100,9 +100,9 @@ export type NoteCreator = () => NoteCreatorReturn;
 
 export class BoardField {
     private notes: StickNoteData[] = [];
-    private holding_note_el: HTMLElement|null = null;
-    private holding_title_el: HTMLElement|null = null;
-    private holding_note: StickNoteData|null = null;
+    public holding_note_el: HTMLElement|null = null;
+    public holding_title_el: HTMLElement|null = null;
+    public holding_note: StickNoteData|null = null;
     private rotation: number = 0;
     private placeable: boolean = false;
 
@@ -119,7 +119,7 @@ export class BoardField {
         readonly typing_classes: string[] = ["typing"],
         readonly whitelist_zones: Rect[] = [],      // IN LOGICAL
         readonly blacklist_zones: Rect[] = [], // IN LOGICAL
-        readonly max_title_length: number = 40,
+        readonly max_title_length: number = 37,
         public rotation_sens = 15,             // degrees per wheel notch
         readonly note_w = 100,                 // IN LOGICAL
         readonly note_h = 100,                 // IN LOGICAL
@@ -265,7 +265,7 @@ export class BoardField {
         sel?.addRange(range);
     }
 
-    private begin_typing() {
+    begin_typing() {
         const el = this.holding_title_el;
         if (!el) {
             return;
@@ -274,11 +274,11 @@ export class BoardField {
         this.caret_to_end(el);
     }
 
-    private end_typing() {
+    end_typing() {
         this.holding_title_el?.blur();
     }
 
-    private sync_title() {
+    sync_title() {
         if (!this.holding_title_el || !this.holding_note) {
             return;
         }
@@ -303,7 +303,7 @@ export class BoardField {
         });
     }
 
-    handle_key(event: KeyboardEvent): boolean {
+    handle_key(event: KeyboardEvent, on_exit = () => {}): boolean {
         if (!this.holding_note_el || event.ctrlKey || event.metaKey || event.altKey) {
             return false;
         }
@@ -314,6 +314,7 @@ export class BoardField {
                     this.end_typing();
                 } else {
                     this.release(true);
+                    on_exit();
                 }
             }
 
@@ -342,5 +343,34 @@ export class BoardField {
     extend_notes(notes: StickNoteData[]) {
         this.notes.push(...notes);
         this._init_note_els(notes);
+    }
+}
+
+
+export class MouseFollower {
+    private default_display: string = "block";
+    constructor(
+        readonly element: HTMLElement,
+        public offset_x: number,
+        public offset_y: number
+    ) {
+        this.read_display();
+    }
+
+    private read_display() {
+        this.default_display = this.element.style.getPropertyValue("display");
+    }
+
+    update(mx: number, my: number) {
+        this.element.style.setProperty("left", mx + this.offset_x + "px");
+        this.element.style.setProperty("top", my + this.offset_y + "px");
+    }
+
+    show(show: boolean) {
+        if (!show) {
+            this.read_display();
+        }
+
+        this.element.style.setProperty("display", show ? this.default_display : "none");
     }
 }

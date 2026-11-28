@@ -1,5 +1,5 @@
 import { blank_sticknote } from "./api.js";
-import { BoardField, bound_to_rect, new_rect, NoteCreatorReturn, retrieve, Viewport } from "./component.js";
+import { BoardField, bound_to_rect, MouseFollower, new_rect, NoteCreatorReturn, retrieve, Viewport } from "./component.js";
 
 
 // REAL CONSTANTS
@@ -10,8 +10,19 @@ const LOGICAL_H = 472.5; // 16:7
 // Just constants
 const boardfield_el = retrieve<HTMLElement>("#boardfield");
 const newnote_bttn = retrieve<HTMLButtonElement>("#newnote");
-const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 
+const post_notif_el = retrieve<HTMLElement>("#postit-notif");
+const post_acc_el = retrieve<HTMLButtonElement>("#postit-acc-bttn");
+const post_ret_el = retrieve<HTMLButtonElement>("#postit-ret-bttn");
+const post_prev_author = retrieve<HTMLElement>("#postit-author-div");
+const post_prev_content = retrieve<HTMLElement>("#postit-content-div");
+
+const controls_guide = retrieve<HTMLElement>("#hint-controls");
+
+const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
+const cgbound = controls_guide.getBoundingClientRect();
+const controls_guide_follower = new MouseFollower(controls_guide, -cgbound.width, -cgbound.height);
+controls_guide_follower.show(false);
 
 function new_note(): NoteCreatorReturn {
     const note = document.createElement("div");
@@ -57,36 +68,75 @@ const boardfield = new BoardField(
 );
 
 
-
 // EVENT LISTENERS (+ ResizeObserver)
+let active_posting = true;
+
 new ResizeObserver(() => {
     viewport.resize(boardfield_el.clientWidth, boardfield_el);
 }).observe(boardfield_el);
 
 newnote_bttn.addEventListener("click", (event: MouseEvent) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
+    controls_guide_follower.show(true);
 });
 
 document.addEventListener("mousemove", (event: MouseEvent) => {
+    if (!active_posting) {
+        return;
+    }
+
     boardfield.update_pos(event.clientX, event.clientY);
+    controls_guide_follower.update(event.clientX, event.clientY);
 });
 
 document.addEventListener("wheel", (event: WheelEvent) => {
+    if (!active_posting) {
+        return;
+    }
     boardfield.update_rot(event.deltaY);
 });
 
 document.addEventListener("keydown", (event: KeyboardEvent) => {
-    if (boardfield.handle_key(event)) {
+    if (!active_posting) {
+        return;
+    }
+
+    if (boardfield.handle_key(event, () => {controls_guide_follower.show(false)})) {
         event.preventDefault();
     }
 });
 
 document.addEventListener("click", async (event: MouseEvent) => {
+    if (!active_posting || !boardfield.holding_note || !boardfield.holding_note_el) {
+        return;
+    }
+
+    if (!!boardfield.holding_note && !boardfield.holding_note.title.length) {
+        boardfield.begin_typing();
+        return;
+    }
+
     const target = event.target as HTMLElement;
 
     if (target.closest("button, a, input")) {
         return;
     };
 
-    await boardfield.place();
+    post_notif_el.style.setProperty("display", "block");
+    post_prev_author.textContent = boardfield.holding_note.author;
+    post_prev_content.textContent = boardfield.holding_note.title;
+    active_posting = false;
+    controls_guide_follower.show(false);
 }, { capture: true });
+
+
+post_ret_el.addEventListener("click", () => {
+    post_notif_el.style.setProperty("display", "none");
+    active_posting = true;
+});
+
+post_acc_el.addEventListener("click", async () => {
+    post_notif_el.style.setProperty("display", "none");
+    await boardfield.place();
+    active_posting = true;
+});

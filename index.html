@@ -15,60 +15,51 @@
         Write a <span class="a-color"> small </span> note for
         <span class="c-color"> everyone </span> to <span class="d-color">see</span>!
     </h2>
-    <div id="boardfield" class="fix centrify cellular-outline">
-        <!-- EXAMPLES
-        <div class="note pending running">
-            <div class="note-progbar"></div>
-        </div>
 
-        <div class="note placed" style="left: 150px;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note holding" style="left: 300px;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note placed accepted" style="left: 450px;">
-            <div class="note-progbar"></div>
-        </div>
-        
-        <div class="note placed rejected" style="left: 600px;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note holding cannot_place" style="left: 750px;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note pending running" style="top: 300px; --rotation: -10deg;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note placed" style="left: 150px; top: 300px; --rotation: -10deg;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note holding" style="left: 300px; top: 300px; --rotation: -10deg;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note placed accepted" style="left: 450px; top: 300px; --rotation: -10deg;">
-            <div class="note-progbar"></div>
-        </div>
-        
-        <div class="note placed rejected" style="left: 600px; top: 300px; --rotation: -10deg;">
-            <div class="note-progbar"></div>
-        </div>
-
-        <div class="note holding cannot_place" style="left: 750px; top: 300px; --rotation: -10deg;">
-            <div class="note-progbar"></div>
-        </div> -->
+    <div id="boardfield" class="fix centrify cellular-outline"></div>
+    
+    <div class="fix screen-center screen-bottom flex-row centrify">
+        <button class="cellular-outline standard-input" id="newnote">+ New Note</button>
     </div>
 
-    <div class="nav fix screen-center screen-bottom flex-column centrify">
-        <div>Make sure you don't break the <a class="b-color" href="/rules/">rules</a></div>
-        <button class="cellular-outline standard-input" id="newnote">+ New Note</button>
+    <table id="hint-controls" style="position: fixed;">
+            <tr>
+                <td>Left click</td>
+                <td> : Place</td>
+            </tr>
+            <tr>
+                <td>Scroll wheel</td>
+                <td> : Rotate</td>
+            </tr>
+            <tr>
+                <td>Double Escape</td>
+                <td> : Cancel</td>
+            </tr>
+    </table>
+
+    <div id="postit-notif" class="fix cellular-outline screen-center screen-middle centrify notif flex-column">
+        <h1 class="title">POST?</h1>
+        <div class="content">
+            Ready to post your mind?
+            <br>
+
+            But first, make sure you don't break the <a class="b-color" href="/rules/">rules</a>.
+            <br> <br>
+
+            <div class="preview flex-column">
+                <div class="title" id="postit-author-div">@anonymous</div>
+                <div class="content" id="postit-content-div">"Your saying goes here"</div>
+            </div>
+
+            <br>
+
+            Ready?
+
+            <div class="flex-column">
+                <button id="postit-acc-bttn" class="yesbutton cellular-outline">Yeah, post it!</button>
+                <button id="postit-ret-bttn" class="nobutton cellular-outline">Wait, hold on!</button>
+            </div>
+        </div>
     </div>
 
     <script type="module" src="dist/main.js"></script>
