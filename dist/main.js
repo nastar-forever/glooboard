@@ -29,7 +29,7 @@ function new_note() {
     };
 }
 const viewport = new Viewport(LOGICAL_W, bfrect_real.w);
-const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_note, ["holding"], ["cannot_place"], ["pending", "running"], ["placed", "accepted"], ["rejected"], [new_rect(0, 0, LOGICAL_W, LOGICAL_H)]);
+const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_note, ["holding"], ["cannot_place"], ["pending", "running"], ["placed", "accepted"], ["rejected"], ["typing"], [new_rect(0, 0, LOGICAL_W, LOGICAL_H)]);
 // EVENT LISTENERS (+ ResizeObserver)
 new ResizeObserver(() => {
     viewport.resize(boardfield_el.clientWidth, boardfield_el);
@@ -43,12 +43,10 @@ document.addEventListener("mousemove", (event) => {
 document.addEventListener("wheel", (event) => {
     boardfield.update_rot(event.deltaY);
 });
-document.addEventListener("keyup", (event) => {
-    const target = event.target;
-    if (event.key !== "Escape" || target.closest("input, textarea, select, [contenteditable='true']")) {
-        return;
+document.addEventListener("keydown", (event) => {
+    if (boardfield.handle_key(event)) {
+        event.preventDefault();
     }
-    boardfield.release(true);
 });
 document.addEventListener("click", async (event) => {
     const target = event.target;

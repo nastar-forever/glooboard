@@ -73,19 +73,22 @@ export class BoardField {
     pending_classes;
     placed_classes;
     rejected_classes;
+    typing_classes;
     whitelist_zones;
     blacklist_zones;
+    max_title_length;
     rotation_sens;
     note_w;
     note_h;
     notes = [];
-    placeable = false;
     holding_note_el = null;
+    holding_title_el = null;
     holding_note = null;
     rotation = 0;
-    constructor(viewport, board, button, create_note, holding_classes, cannot_place_classes, pending_classes, placed_classes, rejected_classes, whitelist_zones = [], // IN LOGICAL
+    placeable = false;
+    constructor(viewport, board, button, create_note, holding_classes, cannot_place_classes, pending_classes, placed_classes, rejected_classes, typing_classes = ["typing"], whitelist_zones = [], // IN LOGICAL
     blacklist_zones = [], // IN LOGICAL
-    rotation_sens = 15, // degrees per wheel notch
+    max_title_length = 40, rotation_sens = 15, // degrees per wheel notch
     note_w = 100, // IN LOGICAL
     note_h = 100) {
         this.viewport = viewport;
@@ -97,8 +100,10 @@ export class BoardField {
         this.pending_classes = pending_classes;
         this.placed_classes = placed_classes;
         this.rejected_classes = rejected_classes;
+        this.typing_classes = typing_classes;
         this.whitelist_zones = whitelist_zones;
         this.blacklist_zones = blacklist_zones;
+        this.max_title_length = max_title_length;
         this.rotation_sens = rotation_sens;
         this.note_w = note_w;
         this.note_h = note_h;
@@ -113,28 +118,43 @@ export class BoardField {
         elements.notediv.classList.add(...data.classes);
     }
     release(remove = false) {
+        if (this.holding_title_el) {
+            this.holding_title_el.blur();
+            this.holding_title_el.removeAttribute("contenteditable");
+        }
         if (remove) {
             this.holding_note_el?.remove();
         }
         this.holding_note_el = null;
+        this.holding_title_el = null;
         this.holding_note = null;
         this.rotation = 0;
         this.placeable = false;
         this.button.disabled = false;
+    }
+    can_place(rect) {
+        return (this.whitelist_zones.some((zone) => is_colliding(rect, zone)) &&
+            !this.blacklist_zones.some((zone) => is_colliding(rect, zone)));
     }
     hand_note(note, x, y) {
         if (this.holding_note_el) {
             return false;
         }
         this.button.disabled = true;
+        note.title = "";
         this.holding_note = note;
+        this.rotation = note.rotation;
         const crret = this.create_note();
         this.holding_note_el = crret.notediv;
+        this.holding_title_el = crret.titlediv;
         this.apply_note_data(crret, note);
         this.holding_note_el.classList.add(...this.holding_classes);
         this.board.appendChild(this.holding_note_el);
         this.update_pos(x, y);
         this.holding_note.classes = [...this.holding_note_el.classList.values()];
+        crret.titlediv.contentEditable = "plaintext-only";
+        crret.titlediv.addEventListener("input", () => { this.sync_title(); });
+        this.begin_typing();
         return true;
     }
     update_rot(mdelta) {
@@ -143,10 +163,6 @@ export class BoardField {
         }
         this.rotation += -Math.sign(mdelta) * this.rotation_sens;
         this.holding_note_el.style.setProperty("--rotation", this.rotation + "deg");
-    }
-    can_place(rect) {
-        return (this.whitelist_zones.some((zone) => is_colliding(rect, zone)) &&
-            !this.blacklist_zones.some((zone) => is_colliding(rect, zone)));
     }
     update_pos(clientX, clientY) {
         if (!this.holding_note_el) {
@@ -189,12 +205,71 @@ export class BoardField {
             clearTimeout(timeout_id);
         }
     }
+    /// TYPING HANDLING
+    get typing() {
+        return !!this.holding_title_el && document.activeElement === this.holding_title_el; // Without !!, it would be null
+    }
+    caret_to_end(el) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        const sel = getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+    }
+    begin_typing() {
+        const el = this.holding_title_el;
+        if (!el) {
+            return;
+        }
+        this.caret_to_end(el);
+    }
+    end_typing() {
+        this.holding_title_el?.blur();
+    }
+    sync_title() {
+        if (!this.holding_title_el || !this.holding_note) {
+            return;
+        }
+        const raw = this.holding_title_el.textContent ?? "";
+        const clean = raw.replace(/[\r\n]+/g, " ").slice(0, this.max_title_length);
+        if (clean !== raw) {
+            this.holding_title_el.textContent = clean;
+            this.caret_to_end(this.holding_title_el);
+        }
+        this.holding_note.title = clean;
+    }
     _init_note_els(notes) {
         const notes_el = notes.map((dt) => this.create_note());
         notes_el.forEach((el, i) => {
             this.board.appendChild(el.notediv);
             this.apply_note_data(el, notes[i]);
         });
+    }
+    handle_key(event) {
+        if (!this.holding_note_el || event.ctrlKey || event.metaKey || event.altKey) {
+            return false;
+        }
+        if (event.key === "Escape") {
+            if (!event.repeat) {
+                if (this.typing) {
+                    this.end_typing();
+                }
+                else {
+                    this.release(true);
+                }
+            }
+            return true;
+        }
+        if (event.key === "Enter") {
+            this.end_typing();
+            return true;
+        }
+        // Re-enter on any key
+        if (!this.typing && (event.key.length === 1 || event.key === "Backspace")) {
+            this.begin_typing();
+        }
+        return false;
     }
     set_notes(notes) {
         this.notes = notes;

@@ -1,3 +1,4 @@
+import { NodeBuilderFlags } from "typescript/unstable/sync";
 import { post, POST_RESULT, StickNoteData, TIMEOUT_MS } from "./api.js";
 
 export interface Rect {
@@ -99,10 +100,11 @@ export type NoteCreator = () => NoteCreatorReturn;
 
 export class BoardField {
     private notes: StickNoteData[] = [];
-    private placeable: boolean = false;
     private holding_note_el: HTMLElement|null = null;
+    private holding_title_el: HTMLElement|null = null;
     private holding_note: StickNoteData|null = null;
     private rotation: number = 0;
+    private placeable: boolean = false;
 
     constructor(
         readonly viewport: Viewport,
@@ -114,8 +116,10 @@ export class BoardField {
         readonly pending_classes: string[],
         readonly placed_classes: string[],
         readonly rejected_classes: string[],
+        readonly typing_classes: string[] = ["typing"],
         readonly whitelist_zones: Rect[] = [],      // IN LOGICAL
         readonly blacklist_zones: Rect[] = [], // IN LOGICAL
+        readonly max_title_length: number = 40,
         public rotation_sens = 15,             // degrees per wheel notch
         readonly note_w = 100,                 // IN LOGICAL
         readonly note_h = 100,                 // IN LOGICAL
@@ -133,34 +137,54 @@ export class BoardField {
     }
 
     release(remove: boolean = false) {
+        if (this.holding_title_el) {
+            this.holding_title_el.blur();
+            this.holding_title_el.removeAttribute("contenteditable");
+        }
+
         if (remove) {
             this.holding_note_el?.remove();
         }
 
         this.holding_note_el = null;
+        this.holding_title_el = null;
         this.holding_note = null;
         this.rotation = 0;
         this.placeable = false;
         this.button.disabled = false;
     }
-
+    
+    can_place(rect: Rect) {
+        return (
+            this.whitelist_zones.some((zone) => is_colliding(rect, zone)) &&
+            !this.blacklist_zones.some((zone) => is_colliding(rect, zone))
+        );
+    }
+    
     hand_note(note: StickNoteData, x: number, y: number): boolean {
         if (this.holding_note_el) {
             return false;
         }
 
         this.button.disabled = true;
+        note.title = "";
         this.holding_note = note;
-        const crret = this.create_note()
+        this.rotation = note.rotation;
+
+        const crret = this.create_note();
         this.holding_note_el = crret.notediv;
+        this.holding_title_el = crret.titlediv;
 
         this.apply_note_data(crret, note);
         this.holding_note_el.classList.add(...this.holding_classes);
-        
+
         this.board.appendChild(this.holding_note_el);
         this.update_pos(x, y);
-
         this.holding_note.classes = [...this.holding_note_el.classList.values()];
+
+        crret.titlediv.contentEditable = "plaintext-only";
+        crret.titlediv.addEventListener("input", () => {this.sync_title()});
+        this.begin_typing();
         return true;
     }
 
@@ -173,12 +197,6 @@ export class BoardField {
         this.holding_note_el.style.setProperty("--rotation", this.rotation + "deg");
     }
 
-    can_place(rect: Rect) {
-        return (
-            this.whitelist_zones.some((zone) => is_colliding(rect, zone)) &&
-            !this.blacklist_zones.some((zone) => is_colliding(rect, zone))
-        );
-    }
 
     update_pos(clientX: number, clientY: number) {
         if (!this.holding_note_el) {
@@ -199,6 +217,7 @@ export class BoardField {
         this.holding_note_el.style.setProperty("--x", String(x));
         this.holding_note_el.style.setProperty("--y", String(y));
     }
+
 
     async place() {
         if (!this.holding_note_el || !this.holding_note || !this.placeable) {
@@ -230,6 +249,52 @@ export class BoardField {
         }
     }
 
+
+    /// TYPING HANDLING
+    private get typing() {
+        return !!this.holding_title_el && document.activeElement === this.holding_title_el; // Without !!, it would be null
+    }
+
+    private caret_to_end(el: HTMLElement) { // Little trick so the caret is placed at the end
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+
+        const sel = getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+    }
+
+    private begin_typing() {
+        const el = this.holding_title_el;
+        if (!el) {
+            return;
+        }
+
+        this.caret_to_end(el);
+    }
+
+    private end_typing() {
+        this.holding_title_el?.blur();
+    }
+
+    private sync_title() {
+        if (!this.holding_title_el || !this.holding_note) {
+            return;
+        }
+
+        const raw = this.holding_title_el.textContent ?? "";
+        const clean = raw.replace(/[\r\n]+/g, " ").slice(0, this.max_title_length);
+
+        if (clean !== raw) {
+            this.holding_title_el.textContent = clean;
+            this.caret_to_end(this.holding_title_el);
+        }
+
+        this.holding_note.title = clean;
+    }
+
+
     private _init_note_els(notes: StickNoteData[]) {
         const notes_el = notes.map((dt) => this.create_note());
         notes_el.forEach((el, i) => {
@@ -238,6 +303,37 @@ export class BoardField {
         });
     }
 
+    handle_key(event: KeyboardEvent): boolean {
+        if (!this.holding_note_el || event.ctrlKey || event.metaKey || event.altKey) {
+            return false;
+        }
+
+        if (event.key === "Escape") {
+            if (!event.repeat) {
+                if (this.typing) {
+                    this.end_typing();
+                } else {
+                    this.release(true);
+                }
+            }
+
+            return true;
+        }
+
+        if (event.key === "Enter") {
+            this.end_typing();
+            return true;
+        }
+
+        // Re-enter on any key
+        if (!this.typing && (event.key.length === 1 || event.key === "Backspace")) {
+            this.begin_typing();
+        }
+
+        return false;
+    }
+
+    
     set_notes(notes: StickNoteData[]) {
         this.notes = notes;
         this._init_note_els(notes);

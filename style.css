@@ -173,11 +173,28 @@ p {
 
 .note-title {
     font-size: calc(13px * var(--scale));
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.note-title:focus {
+    outline: none;
 }
 
 .note-atcont {
     align-items: flex-start;
     padding: calc(5px * var(--scale));
+}
+
+@keyframes caret-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+.note.typing .note-title::after {
+    content: "|";
+    animation: caret-blink 1s steps(1) infinite;
 }
 
 .note.variant-a {
@@ -221,6 +238,7 @@ p {
 }
 
 .note.holding {
+    pointer-events: none;
     opacity: 0.5;
     outline: 2px dashed var(--good-color);
     outline-offset: 3px;

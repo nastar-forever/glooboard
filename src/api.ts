@@ -7,7 +7,7 @@ export interface Attachment {
 
 export interface StickNoteData {
     readonly interface_version: number;
-    readonly title: string;
+    title: string;
     readonly author: string;
     classes: string[];
     readonly rotation: number;
