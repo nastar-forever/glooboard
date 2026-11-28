@@ -90,6 +90,7 @@ document.addEventListener("click", async (event) => {
 }, { capture: true });
 post_ret_el.addEventListener("click", () => {
     post_notif_el.style.setProperty("display", "none");
+    controls_guide_follower.show(true);
     active_posting = true;
 });
 post_acc_el.addEventListener("click", async () => {
