@@ -20,7 +20,7 @@ const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_not
 // EVENT LISTENERS (+ ResizeObserver)
 new ResizeObserver(() => {
     viewport.resize(boardfield_el.clientWidth, boardfield_el);
-});
+}).observe(boardfield_el);
 newnote_bttn.addEventListener("click", (event) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
 });

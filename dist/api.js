@@ -1,19 +1,24 @@
+import { choice, rand_int } from "./helpers.js";
 ;
 ;
 export const INTERFACE_VERSION_LATEST = 0;
 export const TIMEOUT_MS = 10_000;
+export function async_delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
 export function blank_sticknote() {
     return {
         interface_version: INTERFACE_VERSION_LATEST,
         title: "Lorem ipsum",
         author: "devs",
-        rotation: 0,
-        styles: []
+        rotation: rand_int(-15, 15),
+        classes: [`variant-${choice(["a", "b"])}`]
     };
 }
 export function get_board(sincetime) {
     return [blank_sticknote()];
 }
 export async function post(sticknote, controller) {
+    await async_delay(500); // Simulate load
     return 0 /* POST_RESULT.Success */;
 }

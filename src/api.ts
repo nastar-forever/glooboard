@@ -1,3 +1,5 @@
+import {choice, rand_int} from "./helpers.js"
+
 export interface Attachment {
     readonly type: string;
     readonly cdnurl: string;
@@ -7,7 +9,7 @@ export interface StickNoteData {
     readonly interface_version: number;
     readonly title: string;
     readonly author: string;
-    readonly styles: string[];
+    readonly classes: string[];
     readonly rotation: number;
     readonly attachment?: Attachment;
 };
@@ -20,13 +22,17 @@ export const enum POST_RESULT {
     Rejected // Rejected by the server
 }
 
+export function async_delay(ms: number) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 export function blank_sticknote(): StickNoteData {
     return {
         interface_version: INTERFACE_VERSION_LATEST,
         title: "Lorem ipsum",
         author: "devs",
-        rotation: 0,
-        styles: []
+        rotation: rand_int(-15, 15),
+        classes: [`variant-${choice(["a", "b"])}`]
     };
 }
 
@@ -35,5 +41,6 @@ export function get_board(sincetime?: number): StickNoteData[] {
 }
 
 export async function post(sticknote: StickNoteData, controller: AbortController): Promise<POST_RESULT> {
+    await async_delay(500); // Simulate load
     return POST_RESULT.Success;
 }

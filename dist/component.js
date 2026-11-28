@@ -48,7 +48,7 @@ export class Viewport {
         board?.style.setProperty("--scale", String(this.scale));
     }
     from_real(real) {
-        return real / this.real_w;
+        return real / this.scale;
     }
     from_logical(logical) {
         return logical * this.scale;
@@ -105,6 +105,12 @@ export class BoardField {
             this.whitelist_zones = [bound_to_rect(board.getBoundingClientRect())];
         }
     }
+    apply_note_data(note, data) {
+        note.style.setProperty("--title", data.title);
+        note.style.setProperty("--author", data.author);
+        note.style.setProperty("--rotation", data.rotation + "deg");
+        note.classList.add(...data.classes);
+    }
     release(remove = false) {
         if (remove) {
             this.holding_note_el?.remove();
@@ -122,8 +128,7 @@ export class BoardField {
         this.button.disabled = true;
         this.holding_note = note;
         this.holding_note_el = this.create_note();
-        this.holding_note_el.classList.add(...this.holding_classes, ...note.styles);
-        this.holding_note_el.style.setProperty("--rotation", note.rotation + "deg");
+        this.apply_note_data(this.holding_note_el, note);
         this.board.appendChild(this.holding_note_el);
         this.update_pos(x, y);
         return true;
@@ -179,5 +184,20 @@ export class BoardField {
             el.classList.remove(...this.pending_classes);
             clearTimeout(timeout_id);
         }
+    }
+    _create_note_els(notes) {
+        const notes_el = notes.map((dt) => this.create_note());
+        notes_el.forEach((el, i) => {
+            this.board.appendChild(el);
+            this.apply_note_data(el, notes[i]);
+        });
+    }
+    set_notes(notes) {
+        this.notes = notes;
+        this._create_note_els(notes);
+    }
+    extend_notes(notes) {
+        this.notes.push(...notes);
+        this._create_note_els(notes);
     }
 }

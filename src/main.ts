@@ -12,10 +12,11 @@ const boardfield_el = retrieve<HTMLElement>("#boardfield");
 const newnote_bttn = retrieve<HTMLButtonElement>("#newnote");
 const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 
+
 function new_note(): HTMLElement {
     const note = document.createElement("div");
     const progbar = document.createElement("div");
-
+    
     note.classList.add("note");
     note.classList.add("note-progbar");
     note.appendChild(progbar);
@@ -44,7 +45,7 @@ const boardfield = new BoardField(
 // EVENT LISTENERS (+ ResizeObserver)
 new ResizeObserver(() => {
     viewport.resize(boardfield_el.clientWidth, boardfield_el);
-})
+}).observe(boardfield_el);
 
 newnote_bttn.addEventListener("click", (event: MouseEvent) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
