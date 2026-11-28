@@ -21,5 +21,5 @@ export function get_board(sincetime) {
 export async function post(sticknote, controller) {
     // MOCK TEST GROUND
     await async_delay(500); // Simulate load
-    return rand_int(1, 3) == 3 ? 2 /* POST_RESULT.Rejected */ : 0 /* POST_RESULT.Success */;
+    return 0 /* POST_RESULT.Success */;
 }
