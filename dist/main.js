@@ -1,9 +1,12 @@
 import { blank_sticknote } from "./api.js";
-import { BoardField, new_rect, retrieve, Viewport } from "./component.js";
+import { BoardField, bound_to_rect, new_rect, retrieve, Viewport } from "./component.js";
+// REAL CONSTANTS
+const LOGICAL_W = 1080;
+const LOGICAL_H = 472.5; // 16:7
+// Just constants
 const boardfield_el = retrieve("#boardfield");
 const newnote_bttn = retrieve("#newnote");
-const bfstyle = getComputedStyle(boardfield_el);
-const bfrect_real = new_rect(Number(bfstyle.left), Number(bfstyle.top), Number(bfstyle.width), Number(bfstyle.height));
+const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 function new_note() {
     const note = document.createElement("div");
     const progbar = document.createElement("div");
@@ -12,8 +15,12 @@ function new_note() {
     note.appendChild(progbar);
     return note;
 }
-const viewport = new Viewport(1080, 427.5, window.innerWidth, window.innerHeight, bfrect_real.x, bfrect_real.y);
-const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_note, ["holding"], ["cannot_place"], ["pending"], ["placed", "accepted"], ["rejected"], [bfrect_real], [], 1);
+const viewport = new Viewport(LOGICAL_W, bfrect_real.w);
+const boardfield = new BoardField(viewport, boardfield_el, newnote_bttn, new_note, ["holding"], ["cannot_place"], ["pending", "running"], ["placed", "accepted"], ["rejected"], [new_rect(0, 0, LOGICAL_W, LOGICAL_H)]);
+// EVENT LISTENERS (+ ResizeObserver)
+new ResizeObserver(() => {
+    viewport.resize(boardfield_el.clientWidth, boardfield_el);
+});
 newnote_bttn.addEventListener("click", (event) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
 });
@@ -35,5 +42,6 @@ document.addEventListener("click", async (event) => {
     if (target.closest("button, a, input")) {
         return;
     }
+    ;
     await boardfield.place();
 }, { capture: true });

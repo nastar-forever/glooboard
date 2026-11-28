@@ -19,9 +19,9 @@ export function retrieve_all(selector, buffer) {
     }
     return elements;
 }
-export function in_rect(posx, posy, width, height, rect) {
-    return (posx >= rect.x && posx + width <= rect.x + rect.w &&
-        posy >= rect.y && posy + height <= rect.y + rect.h);
+export function is_colliding(a, b) {
+    return (a.x >= b.x && a.x + a.w <= b.x + b.w &&
+        a.y >= b.y && a.y + a.h <= b.y + b.h);
 }
 export function new_rect(x, y, w, h) {
     return {
@@ -35,50 +35,31 @@ export function bound_to_rect(bound) {
     return new_rect(bound.x, bound.y, bound.width, bound.height);
 }
 export class Viewport {
-    logical_offset_x;
-    logical_offset_y;
-    scale_x;
-    scale_y;
-    constructor(logical_w, logical_h, real_w, real_h, logical_offset_x, logical_offset_y) {
-        this.logical_offset_x = logical_offset_x;
-        this.logical_offset_y = logical_offset_y;
-        this.scale_x = real_w / logical_w;
-        this.scale_y = real_h / logical_h;
+    logical_w;
+    real_w;
+    scale = 1;
+    constructor(logical_w, real_w) {
+        this.logical_w = logical_w;
+        this.real_w = real_w;
+        this.resize(real_w);
     }
-    scale_vec_logical(logical_x, logical_y) {
-        return [logical_x * this.scale_x, logical_y * this.scale_y];
+    resize(real_w, board) {
+        this.scale = real_w / this.logical_w;
+        board?.style.setProperty("--scale", String(this.scale));
     }
-    scale_vec_real(real_x, real_y) {
-        return [real_x / this.scale_x, real_y / this.scale_y];
+    from_real(real) {
+        return real / this.real_w;
     }
-    scale_logical(rect_logical) {
-        return new_rect(...this.scale_vec_logical(rect_logical.x, rect_logical.y), ...this.scale_vec_logical(rect_logical.w, rect_logical.h));
+    from_logical(logical) {
+        return logical * this.scale;
     }
-    scale_real(rect_real) {
-        return new_rect(...this.scale_vec_real(rect_real.x, rect_real.y), ...this.scale_vec_real(rect_real.w, rect_real.h));
+    from_logical_vec(vec_logical) {
+        const [x, y] = vec_logical;
+        return [this.from_logical(x), this.from_logical(y)];
     }
-    project_pos_logical(logical_x, logical_y) {
-        logical_x -= this.logical_offset_x;
-        logical_y -= this.logical_offset_y;
-        return this.scale_vec_logical(logical_x, logical_y);
-    }
-    project_pos_real(real_x, real_y) {
-        let [logical_x, logical_y] = this.scale_vec_real(real_x, real_y);
-        logical_x += this.logical_offset_x;
-        logical_y += this.logical_offset_y;
-        return [logical_x, logical_y];
-    }
-    project_logical(rect_logical) {
-        const crect_logical = { ...rect_logical };
-        crect_logical.x -= this.logical_offset_x;
-        crect_logical.y -= this.logical_offset_y;
-        return this.scale_logical(crect_logical);
-    }
-    project_real(rect_real) {
-        const rect_logical = this.scale_real(rect_real);
-        rect_logical.x += this.logical_offset_x;
-        rect_logical.y += this.logical_offset_y;
-        return rect_logical;
+    from_real_vec(vec_real) {
+        const [x, y] = vec_real;
+        return [this.from_real(x), this.from_real(y)];
     }
 }
 export class BoardField {
@@ -91,21 +72,21 @@ export class BoardField {
     pending_classes;
     placed_classes;
     rejected_classes;
+    whitelist_zones;
     blacklist_zones;
     rotation_sens;
-    notewitdth;
-    noteheight;
-    z_index;
-    notes;
+    note_w;
+    note_h;
+    notes = [];
+    placeable = false;
     holding_note_el = null;
     holding_note = null;
     rotation = 0;
-    whitelist_zones;
-    constructor(viewport, board, button, create_note, holding_classes, cannot_place_classes, pending_classes, placed_classes, rejected_classes, whitelist_zones, // IN REAL
-    blacklist_zones = [], // IN REAL
-    rotation_sens = 15, notewitdth = 100, // IN LOGICAL
-    noteheight = 100, // IN LOGICAL
-    z_index = 0) {
+    constructor(viewport, board, button, create_note, holding_classes, cannot_place_classes, pending_classes, placed_classes, rejected_classes, whitelist_zones = [], // IN LOGICAL
+    blacklist_zones = [], // IN LOGICAL
+    rotation_sens = 15, // degrees per wheel notch
+    note_w = 100, // IN LOGICAL
+    note_h = 100) {
         this.viewport = viewport;
         this.board = board;
         this.button = button;
@@ -115,90 +96,88 @@ export class BoardField {
         this.pending_classes = pending_classes;
         this.placed_classes = placed_classes;
         this.rejected_classes = rejected_classes;
+        this.whitelist_zones = whitelist_zones;
         this.blacklist_zones = blacklist_zones;
         this.rotation_sens = rotation_sens;
-        this.notewitdth = notewitdth;
-        this.noteheight = noteheight;
-        this.z_index = z_index;
-        if (whitelist_zones) {
-            this.whitelist_zones = whitelist_zones;
+        this.note_w = note_w;
+        this.note_h = note_h;
+        if (!whitelist_zones.length) {
+            this.whitelist_zones = [bound_to_rect(board.getBoundingClientRect())];
         }
-        else {
-            const bound = board.getBoundingClientRect();
-            this.whitelist_zones = [bound_to_rect(bound)];
-        }
-        this.notes = [];
     }
     release(remove = false) {
-        if (remove && this.holding_note_el) {
-            this.holding_note_el.remove();
+        if (remove) {
+            this.holding_note_el?.remove();
         }
         this.holding_note_el = null;
         this.holding_note = null;
         this.rotation = 0;
+        this.placeable = false;
         this.button.disabled = false;
     }
-    hand_note(note, posx, posy) {
+    hand_note(note, x, y) {
         if (this.holding_note_el) {
             return false;
         }
         this.button.disabled = true;
         this.holding_note = note;
         this.holding_note_el = this.create_note();
-        this.board.appendChild(this.holding_note_el);
         this.holding_note_el.classList.add(...this.holding_classes, ...note.styles);
-        this.update_pos(posx, posy);
+        this.holding_note_el.style.setProperty("--rotation", note.rotation + "deg");
+        this.board.appendChild(this.holding_note_el);
+        this.update_pos(x, y);
         return true;
     }
     update_rot(mdelta) {
         if (!this.holding_note_el) {
             return;
         }
-        this.rotation += -mdelta * this.rotation_sens;
+        this.rotation += -Math.sign(mdelta) * this.rotation_sens;
         this.holding_note_el.style.setProperty("--rotation", this.rotation + "deg");
     }
-    can_place(posx, posy, w, h) {
-        return (this.whitelist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean) &&
-            !this.blacklist_zones.map((rect) => in_rect(posx, posy, w, h, rect)).some(Boolean));
+    can_place(rect) {
+        return (this.whitelist_zones.some((zone) => is_colliding(rect, zone)) &&
+            !this.blacklist_zones.some((zone) => is_colliding(rect, zone)));
     }
-    update_pos(x, y) {
-        const note_rect = new_rect(x, y, this.notewitdth, this.noteheight);
-        const real_note_rect = this.viewport.scale_real(note_rect);
-        const [posx, posy, w, h] = [real_note_rect.x, real_note_rect.y, real_note_rect.w, real_note_rect.h];
+    update_pos(clientX, clientY) {
         if (!this.holding_note_el) {
             return;
         }
-        if (this.can_place(posx, posy, w, h)) {
+        const bbound = this.board.getBoundingClientRect();
+        const [x, y] = this.viewport.from_real_vec([clientX - bbound.x, clientY - bbound.y]);
+        this.placeable = this.can_place(new_rect(x, y, this.note_w, this.note_h));
+        if (this.placeable) {
             this.holding_note_el.classList.remove(...this.cannot_place_classes);
         }
         else {
             this.holding_note_el.classList.add(...this.cannot_place_classes);
         }
-        this.holding_note_el.style.setProperty("top", posy + "px");
-        this.holding_note_el.style.setProperty("left", posx + "px");
+        this.holding_note_el.style.setProperty("--x", String(x));
+        this.holding_note_el.style.setProperty("--y", String(y));
     }
     async place() {
-        if (!this.holding_note_el || !this.holding_note) {
+        if (!this.holding_note_el || !this.holding_note || !this.placeable) {
             return;
         }
-        this.holding_note_el.classList.remove(...this.holding_classes);
-        this.holding_note_el.classList.add(...this.pending_classes);
-        this.button.disabled = false;
-        this.holding_note_el.style.setProperty("--timeout", String(TIMEOUT_MS));
+        const el = this.holding_note_el;
+        const data = this.holding_note;
+        this.release();
+        el.classList.remove(...this.holding_classes);
+        el.classList.add(...this.pending_classes);
+        el.style.setProperty("--timeout", TIMEOUT_MS + "ms");
         const controller = new AbortController();
         const timeout_id = setTimeout(() => { controller.abort(); }, TIMEOUT_MS);
         try {
-            const posres = await post(this.holding_note, controller);
-            this.holding_note_el.classList.add(...(posres === 2 /* POST_RESULT.Rejected */ ? this.rejected_classes : this.placed_classes));
+            const res = await post(data, controller);
+            el.classList.add(...(res == 2 /* POST_RESULT.Rejected */ ? this.rejected_classes : this.placed_classes));
         }
         catch (err) {
             console.error(err);
-            this.holding_note_el.classList.add(...this.placed_classes);
+            el.classList.add(...this.placed_classes);
         }
         finally {
-            this.holding_note_el.classList.remove(...this.pending_classes);
+            el.classList.remove(...this.pending_classes);
             clearTimeout(timeout_id);
-            this.release();
         }
     }
 }

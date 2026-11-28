@@ -125,6 +125,8 @@ p {
 
 /* NOTE */
 #boardfield {
+    --scale: 1; /* Will be changed by JS agent. Will be used for not --x and --y */
+
     width: 80vw;
     background-color: var(--primary-color);
     top: 50%;
@@ -136,15 +138,22 @@ p {
 
 .note {
     --rotation: 0deg;
-    --timeout: 10000ms; /* Would be changed by JS agent */
     --note-color: var(--a-color);
     --bad-color: var(--b-color);
     --good-color: var(--c-color);
 
-    position: fixed;
-    width: 100px;
-    height: 100px;
+    /* Will be changed by JS agent */
+    --timeout: 10000ms;
+    --x: 0;
+    --y: 0;
+
     z-index: 0;
+    position: absolute;
+
+    left: calc(var(--x) * var(--scale) * 1px);
+    top: calc(var(--y) * var(--scale) * 1px);
+    width: calc(100px * var(--scale));
+    height: calc(100px * var(--scale));
 
     background-color: var(--note-color);
     transform-origin: top left;
@@ -159,7 +168,8 @@ p {
 .note.pending .note-progbar::before, .note.pending .note-progbar::after {
     display: block;
     position: absolute;
-    top: 110px;
+
+    top: calc(100% + 10px * var(--scale));
     height: 4px;
 }
 

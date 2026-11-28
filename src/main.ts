@@ -1,11 +1,16 @@
 import { blank_sticknote } from "./api.js";
-import { BoardField, new_rect, retrieve, Viewport } from "./component.js";
+import { BoardField, bound_to_rect, new_rect, retrieve, Viewport } from "./component.js";
 
+
+// REAL CONSTANTS
+const LOGICAL_W = 1080;
+const LOGICAL_H = 472.5; // 16:7
+
+
+// Just constants
 const boardfield_el = retrieve<HTMLElement>("#boardfield");
 const newnote_bttn = retrieve<HTMLButtonElement>("#newnote");
-
-const bfstyle = getComputedStyle(boardfield_el);
-const bfrect_real = new_rect(Number(bfstyle.left), Number(bfstyle.top), Number(bfstyle.width), Number(bfstyle.height));
+const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 
 function new_note(): HTMLElement {
     const note = document.createElement("div");
@@ -18,9 +23,7 @@ function new_note(): HTMLElement {
 }
 
 const viewport = new Viewport(
-    1080, 427.5,
-    window.innerWidth, window.innerHeight,
-    bfrect_real.x, bfrect_real.y
+    LOGICAL_W, bfrect_real.w
 );
 
 const boardfield = new BoardField(
@@ -30,14 +33,18 @@ const boardfield = new BoardField(
     new_note,
     ["holding"],
     ["cannot_place"],
-    ["pending"],
+    ["pending", "running"],
     ["placed", "accepted"],
     ["rejected"],
-    [bfrect_real],
-    [],
-    1
+    [new_rect(0, 0, LOGICAL_W, LOGICAL_H)]
 );
 
+
+
+// EVENT LISTENERS (+ ResizeObserver)
+new ResizeObserver(() => {
+    viewport.resize(boardfield_el.clientWidth, boardfield_el);
+})
 
 newnote_bttn.addEventListener("click", (event: MouseEvent) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
@@ -49,7 +56,7 @@ document.addEventListener("mousemove", (event: MouseEvent) => {
 
 document.addEventListener("wheel", (event: WheelEvent) => {
     boardfield.update_rot(event.deltaY);
-})
+});
 
 document.addEventListener("keyup", (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
@@ -63,9 +70,10 @@ document.addEventListener("keyup", (event: KeyboardEvent) => {
 
 document.addEventListener("click", async (event: MouseEvent) => {
     const target = event.target as HTMLElement;
+
     if (target.closest("button, a, input")) {
         return;
-    }
+    };
 
     await boardfield.place();
-}, {capture: true});
+}, { capture: true });
