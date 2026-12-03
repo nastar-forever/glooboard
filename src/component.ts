@@ -1,5 +1,5 @@
 import { NodeBuilderFlags } from "typescript/unstable/sync";
-import { post, POST_RESULT, StickNoteData, TIMEOUT_MS } from "./api.js";
+import { post, POST_RESULT, sanitize_classes, StickNoteData, TIMEOUT_MS } from "./api.js";
 
 export interface Rect {
     x: number;
@@ -180,7 +180,7 @@ export class BoardField {
 
         this.board.appendChild(this.holding_note_el);
         this.update_pos(x, y);
-        this.holding_note.classes = [...this.holding_note_el.classList.values()];
+        this.holding_note.classes = sanitize_classes([...this.holding_note_el.classList.values()]);
 
         crret.titlediv.contentEditable = "plaintext-only";
         crret.titlediv.addEventListener("input", () => {this.sync_title()});
@@ -199,7 +199,7 @@ export class BoardField {
 
 
     update_pos(clientX: number, clientY: number) {
-        if (!this.holding_note_el) {
+        if (!this.holding_note_el || !this.holding_note) {
             return;
         }
 
@@ -214,6 +214,8 @@ export class BoardField {
             this.holding_note_el.classList.add(...this.cannot_place_classes);
         }
 
+        this.holding_note.x = x;
+        this.holding_note.y = y;
         this.holding_note_el.style.setProperty("--x", String(x));
         this.holding_note_el.style.setProperty("--y", String(y));
     }

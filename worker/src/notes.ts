@@ -86,7 +86,7 @@ export async function check_limit(env: Env, iphash: string) {
 }
 
 
-export async function post_note(env: Env, ip: string, note: StickNoteData, limit_bypass: boolean = false): POST_RESULT {
+export async function post_note(env: Env, ip: string, note: StickNoteData, limit_bypass: boolean = false): Promise<POST_RESULT> {
     const iphash = await hash_string(ip, env.CRYPT_IPHASH_SALT);
     const now = Date.now();
 

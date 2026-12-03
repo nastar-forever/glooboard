@@ -1,4 +1,4 @@
-import { blank_sticknote } from "./api.js";
+import { reserve_sticknote } from "./api.js";
 import { BoardField, bound_to_rect, MouseFollower, new_rect, NoteCreatorReturn, retrieve, Viewport } from "./component.js";
 
 
@@ -76,7 +76,7 @@ new ResizeObserver(() => {
 }).observe(boardfield_el);
 
 newnote_bttn.addEventListener("click", (event: MouseEvent) => {
-    boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
+    boardfield.hand_note(reserve_sticknote(), event.clientX, event.clientY);
     controls_guide_follower.show(true);
 });
 
