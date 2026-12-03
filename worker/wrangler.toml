@@ -1,0 +1,8 @@
+name = "glooboard-api"
+main = "./src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "glooboard_notes"
+database_name = "glooboard-notes"
+database_id = "9eff426b-ec12-4934-a7f8-19adb5c46010"
