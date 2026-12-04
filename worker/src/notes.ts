@@ -1,5 +1,4 @@
-import { env } from "cloudflare:workers";
-import { CLASSES_SEP, Env, INTERFACE_VERSION_LATEST, MAX_COUNT, POST_RESULT } from "./_base";
+import { MULTIITEM_SEP, Env, API_INTERFACE_VERSION_LATEST, API_MAX_RPM, POST_RESULT, API_MAX_NOTES_RETURN } from "./_base";
 import { hash_string } from "./crypt";
 
 export interface Attachment {
@@ -19,6 +18,17 @@ export interface StickNoteData {
 };
 
 
+interface NoteRow {
+    readonly title: string;
+    readonly author: string;
+    readonly classes: string;
+    readonly x: number;
+    readonly y: number;
+    readonly rotation: number;
+    readonly created_at: number;
+}
+
+
 class StickNote implements StickNoteData {
     constructor(
         public title: string,
@@ -27,7 +37,7 @@ class StickNote implements StickNoteData {
         public x: number,
         public y: number,
         readonly rotation: number,
-        readonly interface_version: number = INTERFACE_VERSION_LATEST
+        readonly interface_version: number = API_INTERFACE_VERSION_LATEST
     ) {}
 
 
@@ -52,7 +62,7 @@ class StickNote implements StickNoteData {
             data.x,
             data.y,
             data.rotation,
-            data.interface_version ?? INTERFACE_VERSION_LATEST
+            data.interface_version ?? API_INTERFACE_VERSION_LATEST
         );
     }
 
@@ -82,7 +92,7 @@ export async function check_limit(env: Env, iphash: string) {
         + "RETURNING count"
     ).bind(iphash, now, now - 60_000).first<{count: number}>();
 
-    return row!.count >= MAX_COUNT; // I JUST KNEW THAT ! EXISTS IN TYPESCRIPT
+    return row!.count >= API_MAX_RPM; // I JUST KNEW THAT ! EXISTS IN TYPESCRIPT
 }
 
 
@@ -102,7 +112,7 @@ export async function post_note(env: Env, ip: string, note: StickNoteData, limit
         note.rotation,
         note.x,
         note.y,
-        note.classes.join(CLASSES_SEP),
+        note.classes.join(MULTIITEM_SEP),
         now,
         iphash
     ).run()
@@ -114,6 +124,39 @@ export async function post_note(env: Env, ip: string, note: StickNoteData, limit
 }
 
 
-export async function delete_note(env: Env, ip: string, id: number) {
+export async function delete_note(env: Env, ip: string, id: number, auth_bypass = false): Promise<Boolean> {
+    if (auth_bypass) {
+        const iphash = hash_string(ip, env.CRYPT_IPHASH_SALT);
+        const row = await env.DB.prepare(
+            "DELETE FROM notes WHERE iphash = ?1 AND id = ?2"
+        ).bind(iphash, id).first();
+        return !!row;
 
+    } else {
+        const row = await env.DB.prepare(
+            "DELETE FROM notes WHERE id = ?"
+        ).bind(id).first()
+
+        return !!row;
+    }
+}
+
+
+export async function get_note(env: Env, id: number): Promise<StickNoteData|null> {
+    const row = await env.DB.prepare("SELECT * FROM notes WHERE id = ?").bind(id).first<StickNoteData>();
+    return row;
+}
+
+
+export async function get_notes(env: Env, since: number = 0): Promise<StickNoteData[]> {
+    const rows = await env.DB.prepare(
+        "SELECT id, title, author, classes, rotation, x, y, created_at FROM notes"
+        + "WHERE created_at > ?1 ORDER BY created_at ASC LIMIT ?2"
+    ).bind(since, API_MAX_NOTES_RETURN).all<NoteRow>();
+
+    return rows.results.map((row) => ({
+        ...row,
+        interface_version: API_INTERFACE_VERSION_LATEST,
+        classes: JSON.parse(row.classes) as string[]
+    }))
 }

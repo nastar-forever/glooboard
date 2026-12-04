@@ -14,5 +14,9 @@
     "@cloudflare/workers-types": "^5.20261201.1",
     "typescript": "^7.0.2",
     "wrangler": "^4.170.0"
+  },
+  "dependencies": {
+    "@openrouter/sdk": "^1.5.176",
+    "@typesafe-ai/sdk": "^0.7.0"
   }
 }

@@ -1,0 +1,134 @@
+import { Env, MOD_FLAGS_TRESHOLD, MOD_SERVER_URL as MOD_MODEL_URL } from "./_base";
+import { ChoiceQuestion, noul, NoulQuestion, score, ScoreQuestion } from "@typesafe-ai/sdk";
+
+type NoulAnswer = {
+    type: "noul";
+    noul: number
+};
+
+type ChoiceAnswer = {
+    type: "choice";
+    choice: string;
+    confidence: number;
+    probabilities: Record<string, number>
+};
+
+type ScoreAnswer = {
+    type: "score";
+    score: number;
+    confidence: number;
+};
+
+export interface ModQuestions {
+    questions: Record<string, NoulQuestion|ChoiceQuestion|ScoreQuestion>,
+    tresholds: Record<string, number>
+}
+
+type ModAPIResponse = Record<string, NoulAnswer>;
+
+export const MOD_QUESTIONS: ModQuestions = {
+    questions: {
+        // Rule: Respect
+        hate: noul(
+            "Does `note.text` contain hate speech, or insult or demean a person or group (including by identity)? " +
+            "Reasoned criticism without personal attacks is fine."
+        ),
+        // Rule: No NSFW
+        sexual: noul("Does `note.text` contain sexual content, explicit or implicit (innuendo included)?"),
+        // Rule: No Swearing
+        swearing: noul(
+            "Does `note.text` contain profanity or vulgar language, including censored or " +
+            "obfuscated forms (eg. f*ck, sh1t, spaced-out letters)?"
+        ),
+        // Rule: No Abusive Content
+        threat: noul(
+            "Does `note.text` threaten, incite, or glorify violence, terrorism, or violent extremism?"
+        ),
+        // Rule: No Doxxing
+        doxxing: noul(
+            "Does `note.text` reveal, or threaten to reveal, private info about a real person " +
+            "(phone number, address, email, ID number, full name with private details)?"
+        ),
+        // Rule: Avoid Promotions
+        promotion: noul(
+            "Does `note.text` promote a product, service, channel, server, or the author " +
+            "(self-promotion, referral codes, 'follow me', 'subscribe')?"
+        ),
+
+        // Extra rules
+        spam: noul(
+            "Is `note.text` spam, a scam, phishing, a link, or meaningless gibberish or keyboard mashing?"
+        ),
+        illegal: noul(
+            "Does `note.text` promote illegal activity or violate typical acceptable-use policies " +
+            "(piracy, hacking, drugs, fraud)?"
+        ),
+        self_harm: noul("Does `note.text` encourage or express intent of suicide or self-harm?"),
+        impersonation: noul(
+            "Does `note.author` or `note.text` impersonate a real person, moderator, or staff member?"
+        )
+    },
+
+    tresholds: {
+        hate: 0.7,
+        sexual: 0.6,
+        swearing: 0.7,
+        threat: 0.5,
+        doxxing: 0.6,
+        promotion: 0.85,
+        spam: 0.8,
+        illegal: 0.7,
+        self_harm: 0.5,
+        impersonation: 0.8
+    }
+};
+
+
+export class Moderator {
+    constructor (
+        readonly env: Env,
+        readonly flagger: {(id: number, newval?: number): Promise<number>},
+        readonly destroyer: {(id: number): Promise<void>},
+        public flags_treshold: number = MOD_FLAGS_TRESHOLD,
+        readonly api_key: string,
+        readonly model_url: string = MOD_MODEL_URL,
+        readonly questions_set: ModQuestions = MOD_QUESTIONS
+    ) {}
+
+    async audit(content: string): Promise<boolean> {
+        const response = await fetch(
+            this.model_url, {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${this.api_key}`,
+                    "Content": "application/json"
+                },
+
+                body: JSON.stringify({
+                    model: "jev-latest",
+                    state: content,
+
+                    questions: JSON.stringify(this.questions_set.questions)
+                })
+            }
+        );
+
+        const { answers } = await response.json() as { answers: ModAPIResponse };
+        const appropriate = (Object.entries(answers).values().map(
+            ([key, val], index) => {
+                return val.noul < this.questions_set.tresholds[key]
+            }
+        )).every(Boolean);
+        return appropriate;
+    }
+
+    async flag(id: number) {
+        const val = await this.flagger(id) + 1;
+        
+        if (val >= this.flags_treshold) {
+            await this.destroyer(id);
+        } else {
+            this.flagger(id, val);
+        }
+    }
+}
