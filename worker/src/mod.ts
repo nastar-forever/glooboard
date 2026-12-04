@@ -86,21 +86,19 @@ export const MOD_QUESTIONS: ModQuestions = {
 
 export class Moderator {
     constructor (
-        readonly env: Env,
-        readonly flagger: {(id: number, newval?: number): Promise<number>},
-        readonly destroyer: {(id: number): Promise<void>},
+        readonly flagger: {(env: Env, id: number, newval?: number): Promise<number>},
+        readonly destroyer: {(env: Env, id: number): Promise<void>},
         public flags_treshold: number = MOD_FLAGS_TRESHOLD,
-        readonly api_key: string,
         readonly model_url: string = MOD_MODEL_URL,
         readonly questions_set: ModQuestions = MOD_QUESTIONS
     ) {}
 
-    async audit(content: string): Promise<boolean> {
+    async audit(env: Env, content: string): Promise<boolean> {
         const response = await fetch(
             this.model_url, {
                 method: "POST",
                 headers: {
-                    "Authorization": `Bearer ${this.api_key}`,
+                    "Authorization": `Bearer ${env.API_OPENROUTER_FILTATRON}`,
                     "Content": "application/json"
                 },
 
@@ -122,13 +120,13 @@ export class Moderator {
         return appropriate;
     }
 
-    async flag(id: number) {
-        const val = await this.flagger(id) + 1;
+    async flag(env: Env, id: number) {
+        const val = await this.flagger(env, id) + 1;
         
         if (val >= this.flags_treshold) {
-            await this.destroyer(id);
+            await this.destroyer(env, id);
         } else {
-            this.flagger(id, val);
+            this.flagger(env, id, val);
         }
     }
 }
