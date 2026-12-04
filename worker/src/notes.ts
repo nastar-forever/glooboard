@@ -142,7 +142,7 @@ export async function get_note(env: Env, id: number): Promise<PassiveStickNoteDa
 
 export async function set_note(env: Env, id: number, note: PassiveStickNoteData): Promise<void> {
     await env.DB.prepare(
-        "INSER OR REPLACE INTO notes (id, title, author, rotation, x, y, classes, flags_count)"
+        "INSERT OR REPLACE INTO notes (id, title, author, rotation, x, y, classes, flags_count)"
         + " VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
     ).bind(
         id,
@@ -157,12 +157,12 @@ export async function set_note(env: Env, id: number, note: PassiveStickNoteData)
 export async function get_notes(env: Env, since: number = 0): Promise<PassiveStickNoteData[]> {
     const rows = await env.DB.prepare(
         "SELECT id, title, author, classes, x, y, rotation, flags_count, created_at FROM notes"
-        + "WHERE created_at > ?1 ORDER BY created_at ASC LIMIT ?2"
+        + " WHERE created_at > ?1 ORDER BY created_at ASC LIMIT ?2"
     ).bind(since, API_MAX_NOTES_RETURN).all<NoteRow>();
 
     return rows.results.map((row) => ({
         ...row,
         interface_version: API_INTERFACE_VERSION_LATEST,
-        classes: JSON.parse(row.classes) as string[]
+        classes: row.classes.split(MULTIITEM_SEP)
     }))
 }

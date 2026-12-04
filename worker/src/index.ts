@@ -24,9 +24,8 @@ const moderator = new Moderator(
     }
 )
 
-
-function resp(data: unknown, request: Request, status = 200): Response {
-    let cors = {}
+function get_cors(request: Request) {
+    let cors = {};
     const origin = request.headers.get("Origin");
 
     if (origin && API_CORS_WHITELIST.has(origin)) {
@@ -37,6 +36,13 @@ function resp(data: unknown, request: Request, status = 200): Response {
             "Vary": "Origin"
         };
     }
+
+    return cors;
+}
+
+function resp(data: unknown, request: Request, status = 200): Response {
+    const cors = get_cors(request);
+    const origin = request.headers.get("Origin");
 
     return new Response(JSON.stringify(data), {
         status,
@@ -55,8 +61,14 @@ export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url);
         const ip = request.headers.get("CF-Connecting-IP");
-        if (!ip) return resp({error: "Bad Request!"}, request, 400);
 
+        // idk what's this but sounds important enough
+        if (request.method === "OPTIONS") {
+            return new Response(null, {status: 204, headers: get_cors(request)})
+        }
+        
+        
+        if (!ip) return resp({error: "Bad Request!"}, request, 400);
         const iphash = await hash_string(ip, env.CRYPT_IPHASH_SALT);
         if (await is_past_limit(env, iphash)) {
             return resp({error: "Too many requests!"}, request, 429);
@@ -72,7 +84,7 @@ export default {
             }
         
         } else if (request.method === "POST") {
-            if (url.pathname === "notes/post") {
+            if (url.pathname === "/notes/post") {
                 let body: ActiveStickNoteData;
 
                 try {
@@ -82,10 +94,10 @@ export default {
                 }
 
                 if (
-                    typeof body.title !== "string" || ib(body.title.length, API_MIN_TITLE_LENGTH, API_MAX_TITLE_LENGTH) || 
-                    typeof body.author !== "string" || ib(body.author.length, API_MIN_AUTHOR_LENGTH, API_MAX_AUTHOR_LENGTH) ||
-                    typeof body.x !== "number" || ib(body.x, 0, API_CANVAS_WIDTH) ||
-                    typeof body.y !== "number" || ib(body.y, 0, API_CANVAS_HEIGHT) ||
+                    typeof body.title !== "string" || !ib(body.title.length, API_MIN_TITLE_LENGTH, API_MAX_TITLE_LENGTH) || 
+                    typeof body.author !== "string" || !ib(body.author.length, API_MIN_AUTHOR_LENGTH, API_MAX_AUTHOR_LENGTH) ||
+                    typeof body.x !== "number" || !ib(body.x, 0, API_CANVAS_WIDTH) ||
+                    typeof body.y !== "number" || !ib(body.y, 0, API_CANVAS_HEIGHT) ||
                     typeof body.rotation !== "number" ||
                     !Array.isArray(body.classes) || !body.classes.every((c: unknown) => typeof c === "string")
                 ) {
@@ -93,13 +105,12 @@ export default {
                 }
 
                 const appropriate = await moderator.audit(env, body.title) && await moderator.audit(env, body.author);
+                if (!appropriate) return resp({error: "Blocked by the filter"}, request, 403); // 403 = forbidden
+                
+                const passive = await post_note(env, iphash, body);
 
-                if (appropriate) {
-                    const passive = post_note(env, iphash, body);
-                    
-                    if (!passive) return resp({error: "Whoops, sorry!"}, request, 5001);
-                    return resp(passive, request, 200);
-                }
+                if (!passive) return resp({error: "Whoops, sorry!"}, request, 500);
+                return resp(passive, request, 200);
             }
         }
 

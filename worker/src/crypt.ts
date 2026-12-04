@@ -20,11 +20,11 @@ export async function is_past_limit(env: Env, iphash: string) {
     const now = Date.now();
 
     const row = await env.DB.prepare(
-        "INSERT INTO rate_limits (ip_hash, window_start, count) VALUES (?1, ?2, ?3)"
-        + "ON CONFLICT (ip_hash) DO UPDATE SET"
-        + "count = CASE WHEN count < ?3 THEN 1 ELSE count + 1"
-        + "window_start = CASE WHEN count < ?3 THEN ?2 ELSE window_start"
-        + "RETURNING count"
+        "INSERT INTO rate_limits (iphash, window_start, count) VALUES (?1, ?2, 1)"
+        + " ON CONFLICT (iphash) DO UPDATE SET"
+        + " count = CASE WHEN window_start <= ?3 THEN 1 ELSE count + 1 END,"
+        + " window_start = CASE WHEN window_start <= ?3 THEN ?2 ELSE window_start END"
+        + " RETURNING count"
     ).bind(iphash, now, now - 60_000).first<{count: number}>();
 
     return row!.count >= API_MAX_RPM;
