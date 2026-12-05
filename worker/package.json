@@ -17,6 +17,11 @@
   },
   "dependencies": {
     "@openrouter/sdk": "^1.5.176",
-    "@typesafe-ai/sdk": "^0.7.0"
+    "@typesafe-ai/sdk": "^0.7.0",
+    "zod": "^4.6.7"
+  },
+  "allowScripts": {
+    "workerd@1.20261201.1": true,
+    "esbuild@0.28.2": true
   }
 }

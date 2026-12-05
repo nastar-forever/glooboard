@@ -1,7 +1,10 @@
 import {API_CANVAS_HEIGHT, API_CANVAS_WIDTH, API_CORS_WHITELIST, Env} from "./_base";
 import { hash_string, is_past_limit } from "./crypt";
-import { ActiveStickNoteData, delete_note, get_note, get_notes, post_note, set_note, validate_active_note } from "./notes";
-import { Moderator } from "./mod";
+import { Schema_ActiveStickNoteData, Schema_PassiveStickNoteData, ActiveStickNoteData, delete_note, get_note, get_notes, post_note, set_note } from "./notes";
+import { Moderator, Schema_FlagRequest } from "./mod";
+import { Schema, ZodSchema } from "zod/v3";
+import { ZodType } from "zod";
+import { id } from "zod/locales";
 
 
 const moderator = new Moderator(
@@ -52,6 +55,16 @@ function resp(data: unknown, request: Request, status = 200): Response {
     })
 }
 
+async function bodcheck<T extends ZodType>(req: Request, schema: T) {
+    try {
+        const result = schema.safeParse(await req.json());
+        return result.success ? result.data : null;
+    } catch {
+        return null;
+    }
+}
+
+
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url);
@@ -80,32 +93,56 @@ export default {
         
         } else if (request.method === "POST") {
             if (url.pathname === "/notes/post") {
-                let body: ActiveStickNoteData;
+                const data = await bodcheck(request, Schema_ActiveStickNoteData);
 
-                try {
-                    body = await request.json();
-                } catch {
-                    return resp({error: "Invalid JSON!"}, request, 400);
+                if (data === null) {
+                    return resp({error: "Bad Request!"}, request, 400);
                 }
 
-                if (validate_active_note(body)) {
-                    return resp({error: "Invalid body"}, request, 422);
-                }
-
-                const appropriate = await moderator.audit(env, {
+                const appropriate = await moderator.is_appropriate(env, {
                     note: {
-                        author_name: body.author,
-                        content: body.title
+                        author_name: data.author,
+                        content: data.title
                     }
                 });
 
                 if (appropriate === null) return resp({error: "Whoops, sorry!"}, request, 500);
                 if (!appropriate) return resp({error: "Blocked by the filter"}, request, 403); // 403 = forbidden
                 
-                const passive = await post_note(env, iphash, body);
+                const passive = await post_note(env, iphash, data);
 
                 if (!passive) return resp({error: "Whoops, sorry!"}, request, 500);
                 return resp(passive, request, 200);
+            }
+
+
+            if (url.pathname === "/notes/flag") {
+                const data = await bodcheck(request, Schema_FlagRequest);
+
+                if (data === null) {
+                    return resp({error: "Bad Request!"}, request, 400);
+                }
+
+                const note = await get_note(env, data.id);
+
+                if (!note) {
+                    return resp({error: "Unprocessable Content", details: {field: "id", message: "ID not found"}}, request, 422);
+                }
+
+                const audres = await moderator.is_appropriate(env, {
+                    note: {
+                        author_name: note.author,
+                        content: note.title
+                    }
+                }, data.category);
+
+                if (audres === false) {
+                    delete_note(env, data.id, "", true);
+
+                } else {
+                    moderator.flag(env, data.id, iphash);
+                }
+                return resp("OK", request, 200);
             }
         }
 

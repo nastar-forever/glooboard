@@ -1,27 +1,24 @@
 import { MULTIITEM_SEP, Env, API_INTERFACE_VERSION_LATEST, ib, API_MAX_NOTES_RETURN, API_MIN_TITLE_LENGTH, API_MAX_TITLE_LENGTH, API_MIN_AUTHOR_LENGTH, API_MAX_AUTHOR_LENGTH, API_CANVAS_HEIGHT, API_CANVAS_WIDTH, API_ALLOWED_CLASSES } from "./_base";
-import { hash_string, is_past_limit } from "./crypt";
+import { z } from "zod";
 
-export interface PassiveStickNoteData {
-    readonly interface_version: number;
-    readonly id: string;
-    readonly title: string;
-    readonly author: string;
-    readonly classes: string[];
-    readonly x: number;
-    readonly y: number;
-    readonly rotation: number;
-    readonly down_flags: string[];
-};
+export const Schema_ActiveStickNoteData = z.object({
+    interface_version: z.number().min(0).max(API_INTERFACE_VERSION_LATEST),
+    title: z.string().min(API_MIN_TITLE_LENGTH).max(API_MAX_TITLE_LENGTH),
+    author: z.string().min(API_MIN_AUTHOR_LENGTH).max(API_MAX_AUTHOR_LENGTH),
+    classes: z.array(z.string()),
+    x: z.number().min(0).max(API_CANVAS_WIDTH),
+    y: z.number().min(0).max(API_CANVAS_HEIGHT),
+    rotation: z.number(),
+})
 
-export interface ActiveStickNoteData { // Hot
-    readonly interface_version: number;
-    title: string;
-    readonly author: string;
-    classes: string[];
-    x: number;
-    y: number;
-    readonly rotation: number;
-};
+export type ActiveStickNoteData = z.infer<typeof Schema_ActiveStickNoteData>;
+
+export const Schema_PassiveStickNoteData = Schema_ActiveStickNoteData.extend({
+    id: z.string(),
+    down_flags: z.array(z.string())
+})
+
+export type PassiveStickNoteData = z.infer<typeof Schema_PassiveStickNoteData>
 
 
 interface NoteRow {
@@ -45,19 +42,18 @@ function allowed_for(version: number): ReadonlySet<string> | null {
     return list ? new Set(list) : null;
 }
 
-
-export function validate_active_note(note: ActiveStickNoteData) {
-    const allowed = allowed_for(note.interface_version);
-    return (
-        allowed !== null &&
-        typeof note.title === "string" && ib(note.title.length, API_MIN_TITLE_LENGTH, API_MAX_TITLE_LENGTH) &&
-        typeof note.author === "string" && ib(note.author.length, API_MIN_AUTHOR_LENGTH, API_MAX_AUTHOR_LENGTH) &&
-        typeof note.x === "number" && ib(note.x, 0, API_CANVAS_WIDTH) &&
-        typeof note.y === "number" && ib(note.y, 0, API_CANVAS_HEIGHT) &&
-        typeof note.rotation === "number" &&
-        Array.isArray(note.classes) && note.classes.every((c) => typeof c === "string" && allowed.has(c))
-    );
-}
+// export function validate_active_note(note: ActiveStickNoteData) {
+//     const allowed = allowed_for(note.interface_version);
+//     return (
+//         allowed !== null &&
+//         typeof note.title === "string" && ib(note.title.length, API_MIN_TITLE_LENGTH, API_MAX_TITLE_LENGTH) &&
+//         typeof note.author === "string" && ib(note.author.length, API_MIN_AUTHOR_LENGTH, API_MAX_AUTHOR_LENGTH) &&
+//         typeof note.x === "number" && ib(note.x, 0, API_CANVAS_WIDTH) &&
+//         typeof note.y === "number" && ib(note.y, 0, API_CANVAS_HEIGHT) &&
+//         typeof note.rotation === "number" &&
+//         Array.isArray(note.classes) && note.classes.every((c) => typeof c === "string" && allowed.has(c))
+//     );
+// }
 
 
 export function list_to_db(list: string[]) {
@@ -155,7 +151,7 @@ export async function post_note(env: Env, iphash: string, note: ActiveStickNoteD
     return {
         ...note,
         down_flags: [],
-        id: String(result.meta.last_row_id),
+        id: String(result.meta.last_row_id)
     };
 }
 

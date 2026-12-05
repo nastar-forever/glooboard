@@ -1,30 +1,24 @@
 import { Env, MOD_FLAGS_TRESHOLD, MOD_SERVER_URL as MOD_MODEL_URL } from "./_base";
 import { ChoiceQuestion, noul, NoulQuestion, score, ScoreQuestion } from "@typesafe-ai/sdk";
+import { z } from "zod";
 
 type NoulAnswer = {
     type: "noul";
     noul: number
 };
 
-type ChoiceAnswer = {
-    type: "choice";
-    choice: string;
-    confidence: number;
-    probabilities: Record<string, number>
-};
+type ModAPIResponse = Record<string, NoulAnswer>;
 
-type ScoreAnswer = {
-    type: "score";
-    score: number;
-    confidence: number;
-};
+export const VIOLATION_CATEGORIES = [
+    "hate", "sexual", "swearing", "threat", "doxxing", "promotion", "spam", "illegal", "self_harm", "impersonation"
+] as const;
+
+export type ViolationCategories = typeof VIOLATION_CATEGORIES[number];
 
 export interface ModQuestions {
-    questions: Record<string, NoulQuestion|ChoiceQuestion|ScoreQuestion>,
-    tresholds: Record<string, number>
+    questions: Record<ViolationCategories, NoulQuestion>,
+    tresholds: Record<ViolationCategories, number>
 }
-
-type ModAPIResponse = Record<string, NoulAnswer>;
 
 export const MOD_QUESTIONS: ModQuestions = {
     questions: {
@@ -83,52 +77,68 @@ export const MOD_QUESTIONS: ModQuestions = {
     }
 };
 
+export const Schema_FlagRequest = z.object({
+    id: z.number(),
+    category: z.enum(VIOLATION_CATEGORIES)
+});
+
+export type FlagRequest = z.infer<typeof Schema_FlagRequest>;
+
 
 export class Moderator {
     constructor (
-        readonly flagger: {(env: Env, iphash: string, id: number, newval?: string[]): Promise<string[]>},
-        readonly destroyer: {(env: Env, iphash: string, id: number): Promise<void>},
+        readonly flagger: (env: Env, iphash: string, id: number, newval?: string[]) => Promise<string[]>,
+        readonly destroyer: (env: Env, iphash: string, id: number) => Promise<void>,
         public flags_treshold: number = MOD_FLAGS_TRESHOLD,
         readonly model_url: string = MOD_MODEL_URL,
         readonly questions_set: ModQuestions = MOD_QUESTIONS
     ) {}
 
-    async audit(env: Env, content: Record<string, any>): Promise<boolean|null> {
-        const response = await fetch(
-            this.model_url, {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${env.API_OPENROUTER_FILTATRON}`,
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    model: "jev-latest",
-                    state: content,
-
-                    questions: JSON.stringify(this.questions_set.questions)
-                })
-            }
+    async is_appropriate(
+        env: Env,
+        content: Record<string, unknown>,
+        specific?: ViolationCategories
+    ): Promise<boolean|null> {
+        const questions: Partial<Record<ViolationCategories, NoulQuestion>> = (
+            specific ? {[specific]: this.questions_set.questions[specific]}
+            : this.questions_set.questions
         );
 
-        try {
-            const { answers } = await response.json() as { answers: ModAPIResponse };
-            const appropriate = (Object.entries(answers).values().map(
-                ([key, val], index) => {
-                    return val.noul < this.questions_set.tresholds[key]
-                }
-            )).every(Boolean);
-            return appropriate;
+        const bodload = {
+            model: "jev-latest",
+            state: content,
+            questions
+        }
 
-        } catch (err) {
+        try {
+            const response = await fetch(this.model_url, {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${env.API_OPENROUTER_FILTATRON}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(bodload)
+            });
+
+            if (!response.ok) return null;
+            const { answers } = await response.json() as { answers: ModAPIResponse };
+
+            return Object.entries(answers).every(
+                ([key, val]) => val.noul < this.questions_set.tresholds[key as ViolationCategories]
+            )
+
+        } catch {
             return null;
         }
     }
 
-    async flag(env: Env, id: number, iphash: string) {
+
+    async flag(env: Env, id: number, iphash: string): Promise<void> {
         const val = await this.flagger(env, iphash, id);
-        if (new Set(val).has(iphash)) return;
-        if (val.length + 1 >= MOD_FLAGS_TRESHOLD) this.destroyer(env, iphash, id);
-        this.flagger(env, iphash, id, [...val, iphash])
+
+        if (val.includes(iphash)) return;
+        if (val.length + 1 >= this.flags_treshold) await this.destroyer(env, iphash, id);
+
+        await this.flagger(env, iphash, id, [...val, iphash]);
     }
 }
