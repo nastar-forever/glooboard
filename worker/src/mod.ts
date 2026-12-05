@@ -65,7 +65,7 @@ export const MOD_QUESTIONS: ModQuestions = {
         ),
         self_harm: noul("Does `note.text` encourage or express intent of suicide or self-harm?"),
         impersonation: noul(
-            "Does `note.author` or `note.text` impersonate a real person, moderator, or staff member?"
+            "Does `note.text` or `note.author` impersonate a real person, moderator, or staff member?"
         )
     },
 
@@ -86,20 +86,20 @@ export const MOD_QUESTIONS: ModQuestions = {
 
 export class Moderator {
     constructor (
-        readonly flagger: {(env: Env, id: number, newval?: number): Promise<number>},
-        readonly destroyer: {(env: Env, id: number): Promise<void>},
+        readonly flagger: {(env: Env, iphash: string, id: number, newval?: number): Promise<number>},
+        readonly destroyer: {(env: Env, iphash: string, id: number): Promise<void>},
         public flags_treshold: number = MOD_FLAGS_TRESHOLD,
         readonly model_url: string = MOD_MODEL_URL,
         readonly questions_set: ModQuestions = MOD_QUESTIONS
     ) {}
 
-    async audit(env: Env, content: string): Promise<boolean> {
+    async audit(env: Env, content: Record<string, any>): Promise<boolean|null> {
         const response = await fetch(
             this.model_url, {
                 method: "POST",
                 headers: {
                     "Authorization": `Bearer ${env.API_OPENROUTER_FILTATRON}`,
-                    "Content": "application/json"
+                    "Content-Type": "application/json"
                 },
 
                 body: JSON.stringify({
@@ -111,22 +111,27 @@ export class Moderator {
             }
         );
 
-        const { answers } = await response.json() as { answers: ModAPIResponse };
-        const appropriate = (Object.entries(answers).values().map(
-            ([key, val], index) => {
-                return val.noul < this.questions_set.tresholds[key]
-            }
-        )).every(Boolean);
-        return appropriate;
+        try {
+            const { answers } = await response.json() as { answers: ModAPIResponse };
+            const appropriate = (Object.entries(answers).values().map(
+                ([key, val], index) => {
+                    return val.noul < this.questions_set.tresholds[key]
+                }
+            )).every(Boolean);
+            return appropriate;
+
+        } catch (err) {
+            return null;
+        }
     }
 
-    async flag(env: Env, id: number) {
-        const val = await this.flagger(env, id) + 1;
+    async flag(env: Env, id: number, iphash: string) {
+        const val = await this.flagger(env, iphash, id) + 1;
         
         if (val >= this.flags_treshold) {
-            await this.destroyer(env, id);
+            await this.destroyer(env, iphash, id);
         } else {
-            this.flagger(env, id, val);
+            await this.flagger(env, iphash, id , val);
         }
     }
 }

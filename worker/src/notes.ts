@@ -1,4 +1,4 @@
-import { MULTIITEM_SEP, Env, API_INTERFACE_VERSION_LATEST, POST_RESULT, API_MAX_NOTES_RETURN } from "./_base";
+import { MULTIITEM_SEP, Env, API_INTERFACE_VERSION_LATEST, ib, API_MAX_NOTES_RETURN, API_MIN_TITLE_LENGTH, API_MAX_TITLE_LENGTH, API_MIN_AUTHOR_LENGTH, API_MAX_AUTHOR_LENGTH, API_CANVAS_HEIGHT, API_CANVAS_WIDTH } from "./_base";
 import { hash_string, is_past_limit } from "./crypt";
 
 export interface PassiveStickNoteData {
@@ -22,6 +22,17 @@ export interface ActiveStickNoteData { // Hot
     y: number;
     readonly rotation: number;
 };
+
+export function validate_active_note(note: ActiveStickNoteData) {
+    return (
+        typeof note.title === "string" && ib(note.title.length, API_MIN_TITLE_LENGTH, API_MAX_TITLE_LENGTH) && 
+        typeof note.author === "string" && ib(note.author.length, API_MIN_AUTHOR_LENGTH, API_MAX_AUTHOR_LENGTH) &&
+        typeof note.x === "number" && ib(note.x, 0, API_CANVAS_WIDTH) &&
+        typeof note.y === "number" && ib(note.y, 0, API_CANVAS_HEIGHT) &&
+        typeof note.rotation === "number" &&
+        Array.isArray(note.classes) && note.classes.every((c: unknown) => typeof c === "string")
+    )
+}
 
 
 interface NoteRow {
@@ -117,39 +128,56 @@ export async function post_note(env: Env, iphash: string, note: ActiveStickNoteD
 }
 
 
-export async function delete_note(env: Env, id: number, ip: string = "", auth_bypass = false): Promise<Boolean> {
+export async function delete_note(env: Env, id: number, iphash: string = "", auth_bypass = false): Promise<Boolean> {
+    let row: D1Result;
+
     if (!auth_bypass) {
-        const iphash = hash_string(ip, env.CRYPT_IPHASH_SALT);
-        const row = await env.DB.prepare(
+        row = await env.DB.prepare(
             "DELETE FROM notes WHERE iphash = ?1 AND id = ?2"
-        ).bind(iphash, id).first();
-        return !!row;
+        ).bind(iphash, id).run();
 
     } else {
-        const row = await env.DB.prepare(
+        row = await env.DB.prepare(
             "DELETE FROM notes WHERE id = ?"
-        ).bind(id).first()
-
-        return !!row;
+        ).bind(id).run()
     }
+
+    return row.meta.changes > 0;
 }
 
 
 export async function get_note(env: Env, id: number): Promise<PassiveStickNoteData|null> {
-    const row = await env.DB.prepare("SELECT * FROM notes WHERE id = ?").bind(id).first<PassiveStickNoteData>();
-    return row;
+    const row = await env.DB.prepare(
+        "SELECT (id, title, author, classes, x, y, rotation, flags_count, created_at) FROM notes WHERE id = ?"
+    ).bind(id).first<NoteRow>();
+    
+    return row ? {
+        ...row,
+        interface_version: API_INTERFACE_VERSION_LATEST,
+        classes: row.classes.split(MULTIITEM_SEP)
+    } : null;
 }
 
-export async function set_note(env: Env, id: number, note: PassiveStickNoteData): Promise<void> {
+export async function set_note(env: Env, iphash: string, id: number, note: PassiveStickNoteData): Promise<void> {
     await env.DB.prepare(
-        "INSERT OR REPLACE INTO notes (id, title, author, rotation, x, y, classes, flags_count)"
-        + " VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+        "INSERT INTO notes (id, title, author, rotation, x, y, classes, flags_count, created_at, iphash)"
+        + " VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+        + " ON CONFLICT (id) DO UPDATE"
+        + " SET title = EXCLUDED.title"
+        + " SET author = EXCLUDED.title"
+        + " SET rotation = EXCLUDED.rotation"
+        + " SET x = EXCLUDED.x"
+        + " SET y = EXCLUDED.y"
+        + " SET classes = EXCLUDED.classes"
+        + " SET flags_count = EXCLUDED.flags_count"
     ).bind(
         id,
         note.title, note.author,
         note.rotation, note.x, note.y,
         note.classes,
-        note.flags_count
+        note.flags_count,
+        Date.now(),
+        iphash
     ).run();
 }
 

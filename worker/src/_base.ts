@@ -36,3 +36,7 @@ export const enum POST_RESULT {
 export const ALLOWED_CLASSES = [
     ["variant-a", "variant-b"]
 ]
+
+export function ib(val: number, min: number, max: number) {
+    return val >= min && val <= max;
+}

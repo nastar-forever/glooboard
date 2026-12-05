@@ -1,10 +1,5 @@
 import {choice, rand_int} from "./helpers.js"
 
-export interface Attachment {
-    readonly type: string;
-    readonly cdnurl: string;
-};
-
 export interface StickNoteData {
     readonly interface_version: number;
     readonly id: number,
@@ -14,7 +9,6 @@ export interface StickNoteData {
     x: number;
     y: number;
     readonly rotation: number;
-    readonly attachment?: Attachment;
 };
 
 export const INTERFACE_VERSION_LATEST = 0;

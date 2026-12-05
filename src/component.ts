@@ -133,6 +133,8 @@ export class BoardField {
         elements.authordiv.textContent = data.author;
         elements.titlediv.textContent = data.title;
         elements.notediv.style.setProperty("--rotation", data.rotation + "deg");
+        elements.notediv.style.setProperty("--x", String(data.x));
+        elements.notediv.style.setProperty("--y", String(data.y));
         elements.notediv.classList.add(...data.classes);
     }
 
