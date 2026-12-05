@@ -1,10 +1,8 @@
-import {API_CANVAS_HEIGHT, API_CANVAS_WIDTH, API_CORS_WHITELIST, Env} from "./_base";
+import {API_CORS_WHITELIST, Env} from "./_base";
 import { hash_string, is_past_limit } from "./crypt";
-import { Schema_ActiveStickNoteData, Schema_PassiveStickNoteData, ActiveStickNoteData, delete_note, get_note, get_notes, post_note, set_note } from "./notes";
+import { Schema_ActiveStickNoteData, delete_note, get_note, get_notes, post_note, set_note } from "./notes";
 import { Moderator, Schema_FlagRequest } from "./mod";
-import { Schema, ZodSchema } from "zod/v3";
 import { ZodType } from "zod";
-import { id } from "zod/locales";
 
 
 const moderator = new Moderator(
@@ -15,7 +13,7 @@ const moderator = new Moderator(
         }
 
         if (newval) {
-            set_note(env, iphash, id, {...note, down_flags: newval});
+            await set_note(env, iphash, id, {...note, down_flags: newval});
             return newval;
         }
 
@@ -99,19 +97,22 @@ export default {
                     return resp({error: "Bad Request!"}, request, 400);
                 }
 
-                const appropriate = await moderator.is_appropriate(env, {
-                    note: {
-                        author_name: data.author,
-                        content: data.title
-                    }
-                });
+                const appropriate = await moderator.is_appropriate(env, data.title, data.author);
 
-                if (appropriate === null) return resp({error: "Whoops, sorry!"}, request, 500);
+                if (appropriate === null) {
+                    console.error("Moderator can't be reached")
+                    return resp({error: "Whoops, sorry!"}, request, 500);
+                };
+
                 if (!appropriate) return resp({error: "Blocked by the filter"}, request, 403); // 403 = forbidden
                 
                 const passive = await post_note(env, iphash, data);
 
-                if (!passive) return resp({error: "Whoops, sorry!"}, request, 500);
+                if (!passive) {
+                    console.error("Database can't be reached");
+                    return resp({error: "Whoops, sorry!"}, request, 500)
+                };
+
                 return resp(passive, request, 200);
             }
 
@@ -129,18 +130,14 @@ export default {
                     return resp({error: "Unprocessable Content", details: {field: "id", message: "ID not found"}}, request, 422);
                 }
 
-                const audres = await moderator.is_appropriate(env, {
-                    note: {
-                        author_name: note.author,
-                        content: note.title
-                    }
-                }, data.category);
+                const audres = await moderator.is_appropriate(env, note.title, note.author);
 
                 if (audres === false) {
-                    delete_note(env, data.id, "", true);
+                    await delete_note(env, data.id, "", true);
 
                 } else {
-                    moderator.flag(env, data.id, iphash);
+                    const res = await moderator.flag(env, data.id, iphash);
+                    if (!res) return resp({error: "Forbidden, Duplicate report"}, request, 403)
                 }
                 return resp("OK", request, 200);
             }

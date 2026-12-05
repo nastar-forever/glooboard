@@ -176,7 +176,7 @@ export async function delete_note(env: Env, id: number, iphash: string = "", aut
 
 export async function get_note(env: Env, id: number): Promise<PassiveStickNoteData|null> {
     const row = await env.DB.prepare(
-        "SELECT (id, title, author, classes, x, y, rotation, down_flags, created_at) FROM notes WHERE id = ?"
+        "SELECT id, title, author, classes, x, y, rotation, down_flags, created_at FROM notes WHERE id = ?"
     ).bind(id).first<NoteRow>();
     
     return row ? {
@@ -193,17 +193,17 @@ export async function set_note(env: Env, iphash: string, id: number, note: Passi
         + " VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
         + " ON CONFLICT (id) DO UPDATE"
         + " SET title = EXCLUDED.title"
-        + " SET author = EXCLUDED.title"
-        + " SET rotation = EXCLUDED.rotation"
-        + " SET x = EXCLUDED.x"
-        + " SET y = EXCLUDED.y"
-        + " SET classes = EXCLUDED.classes"
-        + " SET down_flags = EXCLUDED.down_flags"
+        + ", author = EXCLUDED.author"
+        + ", rotation = EXCLUDED.rotation"
+        + ", x = EXCLUDED.x"
+        + ", y = EXCLUDED.y"
+        + ", classes = EXCLUDED.classes"
+        + ", down_flags = EXCLUDED.down_flags"
     ).bind(
         id,
         note.title, note.author,
         note.rotation, note.x, note.y,
-        note.classes,
+        classes_to_db(note.classes, note.interface_version),
         list_to_db(note.down_flags),
         Date.now(),
         iphash

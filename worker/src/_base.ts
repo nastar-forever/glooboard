@@ -24,7 +24,7 @@ export const API_CORS_WHITELIST = new Set([
 
 export const MULTIITEM_SEP = ";";
 
-export const MOD_SERVER_URL = "https://ai.hackclub.com/proxy/v1/jev/systemone"
+export const MOD_SERVER_URL = "https://ai.hackclub.com/proxy/v1/moderations"
 export const MOD_FLAGS_TRESHOLD = 3;
 
 export const enum POST_RESULT {
