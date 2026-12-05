@@ -86,7 +86,7 @@ export const MOD_QUESTIONS: ModQuestions = {
 
 export class Moderator {
     constructor (
-        readonly flagger: {(env: Env, iphash: string, id: number, newval?: number): Promise<number>},
+        readonly flagger: {(env: Env, iphash: string, id: number, newval?: string[]): Promise<string[]>},
         readonly destroyer: {(env: Env, iphash: string, id: number): Promise<void>},
         public flags_treshold: number = MOD_FLAGS_TRESHOLD,
         readonly model_url: string = MOD_MODEL_URL,
@@ -126,12 +126,9 @@ export class Moderator {
     }
 
     async flag(env: Env, id: number, iphash: string) {
-        const val = await this.flagger(env, iphash, id) + 1;
-        
-        if (val >= this.flags_treshold) {
-            await this.destroyer(env, iphash, id);
-        } else {
-            await this.flagger(env, iphash, id , val);
-        }
+        const val = await this.flagger(env, iphash, id);
+        if (new Set(val).has(iphash)) return;
+        if (val.length + 1 >= MOD_FLAGS_TRESHOLD) this.destroyer(env, iphash, id);
+        this.flagger(env, iphash, id, [...val, iphash])
     }
 }

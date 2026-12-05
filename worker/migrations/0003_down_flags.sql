@@ -1,0 +1,1 @@
+ALTER TABLE notes ADD COLUMN down_flags TEXT NOT NULL DEFAULT "[]";

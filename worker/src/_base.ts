@@ -33,8 +33,8 @@ export const enum POST_RESULT {
     Failed
 }
 
-export const ALLOWED_CLASSES = [
-    ["variant-a", "variant-b"]
+export const API_ALLOWED_CLASSES = [
+    new Set(["variant-a", "variant-b"])
 ]
 
 export function ib(val: number, min: number, max: number) {

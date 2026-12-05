@@ -8,15 +8,15 @@ const moderator = new Moderator(
     async (env, iphash, id, newval?) => {
         const note = await get_note(env, id);
         if (!note) {
-            return newval ? newval : 0;
+            return newval ? newval : [];
         }
 
         if (newval) {
-            await set_note(env, iphash, id, {...note, flags_count: newval});
+            set_note(env, iphash, id, {...note, down_flags: newval});
             return newval;
         }
 
-        return note.flags_count;
+        return note.down_flags;
     },
 
     async (env, _, id) => {
