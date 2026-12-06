@@ -27,6 +27,14 @@ export const enum POST_RESULT {
     Rejected // Rejected by the server
 }
 
+export const enum FLAG_RESULT {
+    Done,
+    TakenDown,
+    Unchanged, // Server state already matched what we asked for
+    Gone, // Note no longer exists
+    Failed
+}
+
 
 export const ALLOWED_NOTE_CLASSES = [
     "variant-a", "variant-b"
@@ -123,3 +131,32 @@ export async function post(sticknote: ActiveStickNoteData, controller: AbortCont
 
     return POST_RESULT.Failed;
 }
+
+
+async function flag_request(path: "flag" | "deflag", id: string): Promise<FLAG_RESULT> {
+    let res: Response;
+
+    try {
+        res = await fetch(`${SERVER_URL}/notes/${path}`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({id: Number(id)})
+        });
+    } catch (err) {
+        console.error(err);
+        return FLAG_RESULT.Failed;
+    }
+
+    if (res.ok) {
+        const body = await res.json().catch(() => null);
+        return body?.taken_down ? FLAG_RESULT.TakenDown : FLAG_RESULT.Done;
+    }
+
+    if (res.status === 403) return FLAG_RESULT.Unchanged; // duplicate report
+    if (res.status === 422) return path === "flag" ? FLAG_RESULT.Gone : FLAG_RESULT.Unchanged;
+
+    return FLAG_RESULT.Failed;
+}
+
+export const flag = (id: string) => flag_request("flag", id);
+export const deflag = (id: string) => flag_request("deflag", id);

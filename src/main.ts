@@ -1,5 +1,5 @@
 import { blank_sticknote, SYNC_INTERVAL_MS } from "./api.js";
-import { BoardField, bound_to_rect, MouseFollower, new_rect, NoteCreatorReturn, retrieve, Viewport } from "./component.js";
+import { BoardField, bound_to_rect, MouseFollower, new_rect, NoteCreatorReturn, ReportController, retrieve, Viewport } from "./component.js";
 
 
 // REAL CONSTANTS
@@ -18,6 +18,8 @@ const post_prev_author = retrieve<HTMLElement>("#postit-author-div");
 const post_prev_content = retrieve<HTMLElement>("#postit-content-div");
 
 const controls_guide = retrieve<HTMLElement>("#hint-controls");
+const report_bttn_el = retrieve<HTMLButtonElement>("#report-bttn");
+const screen_blur_el = retrieve<HTMLElement>("#overpage-screenblur");
 
 const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 const cgbound = controls_guide.getBoundingClientRect();
@@ -77,15 +79,24 @@ setInterval(() => {
     }
 }, SYNC_INTERVAL_MS)
 
+
 let active_posting = true;
 
 new ResizeObserver(() => {
     viewport.resize(boardfield_el.clientWidth, boardfield_el);
 }).observe(boardfield_el);
 
+const reporter = new ReportController(
+    boardfield,
+    report_bttn_el,
+    screen_blur_el,
+    () => active_posting && !boardfield.holding_note_el
+)
+
 newnote_bttn.addEventListener("click", (event: MouseEvent) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
     controls_guide_follower.show(true);
+    reporter.hide();
 });
 
 document.addEventListener("visibilitychange", () => {

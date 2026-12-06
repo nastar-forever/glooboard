@@ -217,6 +217,11 @@ button:active {
 
     /* box-shadow: 0 0 100px 1px var(--tertiary-v4-alpha-color); */
     border: 1px solid var(--tertiary-v4-alpha-color);
+    transition: filter 0.2s ease;
+}
+
+.note.focused {
+    z-index: 1;
 }
 
 .note-author {
@@ -373,6 +378,36 @@ button:active {
 .note.rejected {
     opacity: 1;
     animation: note_rejected 1s ease forwards;
+}
+
+
+/* REPORTING */
+#boardfield.focusing {
+    z-index: 3;
+}
+
+#boardfield.note.focused .note:not(.note.focused) {
+    filter: blur(0.4vh);
+}
+
+.report-bttn {
+    position: absolute;
+    z-index: 2;
+    padding: 0.2rem 0.8rem;
+    font-size: 0.8rem;
+}
+
+.report-bttn[hidden] {
+    display: none;
+}
+
+.report-bttn.reported {
+    background-color: var(--special-color);
+    outline-color: var(--special-color);
+}
+
+.report-bttn:disabled {
+    opacity: 0.6;
 }
 
 

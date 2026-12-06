@@ -81,3 +81,28 @@ export async function post(sticknote, controller) {
     }
     return 1 /* POST_RESULT.Failed */;
 }
+async function flag_request(path, id) {
+    let res;
+    try {
+        res = await fetch(`${SERVER_URL}/notes/${path}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: Number(id) })
+        });
+    }
+    catch (err) {
+        console.error(err);
+        return 4 /* FLAG_RESULT.Failed */;
+    }
+    if (res.ok) {
+        const body = await res.json().catch(() => null);
+        return body?.taken_down ? 1 /* FLAG_RESULT.TakenDown */ : 0 /* FLAG_RESULT.Done */;
+    }
+    if (res.status === 403)
+        return 2 /* FLAG_RESULT.Unchanged */; // duplicate report
+    if (res.status === 422)
+        return path === "flag" ? 3 /* FLAG_RESULT.Gone */ : 2 /* FLAG_RESULT.Unchanged */;
+    return 4 /* FLAG_RESULT.Failed */;
+}
+export const flag = (id) => flag_request("flag", id);
+export const deflag = (id) => flag_request("deflag", id);

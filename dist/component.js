@@ -1,4 +1,4 @@
-import { post, sanitize_classes, TIMEOUT_MS, get_board } from "./api.js";
+import { post, sanitize_classes, TIMEOUT_MS, get_board, flag, deflag } from "./api.js";
 ;
 export function retrieve(selector) {
     const element = document.querySelector(selector);
@@ -268,6 +268,7 @@ export class BoardField {
         notes_el.forEach((el, i) => {
             this.board.appendChild(el.notediv);
             this.apply_note_data(el, notes[i]);
+            el.notediv.dataset.id = notes[i].id;
         });
     }
     handle_key(event, on_exit = () => { }) {
@@ -311,6 +312,13 @@ export class BoardField {
     extend_notes(notes) {
         this.register(notes);
         this._init_note_els(notes);
+    }
+    get_note(id) {
+        return this.notes.find((n) => n.id === id);
+    }
+    remove_note(id) {
+        this.board.querySelector(`.note[data-id="${CSS.escape(id)}"]`)?.remove();
+        this.notes = this.notes.filter((n) => n.id !== id); // known_ids is kept so sync won't re-add it
     }
     async _sync() {
         const all = await get_board(this.last_sync);
@@ -358,5 +366,145 @@ export class MouseFollower {
             this.read_display();
         }
         this.element.style.setProperty("display", show ? this.default_display : "none");
+    }
+}
+export class ReportController {
+    boardfield;
+    button;
+    blur;
+    enabled;
+    storage_key;
+    grace_ms;
+    current = null;
+    current_id = null;
+    busy = false;
+    hide_timer;
+    reported;
+    constructor(boardfield, button, blur, enabled = () => true, storage_key = "glooboard:reported", grace_ms = 120) {
+        this.boardfield = boardfield;
+        this.button = button;
+        this.blur = blur;
+        this.enabled = enabled;
+        this.storage_key = storage_key;
+        this.grace_ms = grace_ms;
+        this.reported = this.load();
+        const board = boardfield.board;
+        board.addEventListener("mouseover", (event) => {
+            const target = event.target;
+            const note = target.closest(".note[data-id]");
+            if (this.button.contains(target)) {
+                this.cancel_hide();
+            }
+            else if (note) {
+                this.show(note);
+            }
+            else {
+                this.schedule_hide();
+            }
+        });
+        board.addEventListener("mouseleave", () => this.schedule_hide());
+        button.addEventListener("click", () => { void this.toggle(); });
+    }
+    load() {
+        try {
+            return new Set(JSON.parse(localStorage.getItem(this.storage_key) ?? "[]"));
+        }
+        catch {
+            return new Set();
+        }
+    }
+    save() {
+        try {
+            localStorage.setItem(this.storage_key, JSON.stringify([...this.reported]));
+        }
+        catch (err) {
+            console.error(err);
+        }
+    }
+    cancel_hide() {
+        clearTimeout(this.hide_timer);
+    }
+    schedule_hide() {
+        this.cancel_hide();
+        this.hide_timer = window.setTimeout(() => this.hide(), this.grace_ms);
+    }
+    show(note) {
+        this.cancel_hide();
+        if (this.current === note || !this.enabled()) {
+            return;
+        }
+        const id = note.dataset.id;
+        const data = this.boardfield.get_note(id);
+        if (!data) {
+            return;
+        }
+        this.hide();
+        this.current = note;
+        this.current_id = id;
+        note.classList.add("focused");
+        this.boardfield.board.classList.add("focusing");
+        this.blur.classList.add("active");
+        this.render();
+        this.button.hidden = false;
+        this.place(data); // after unhiding, so offsetWidth is measurable
+    }
+    hide() {
+        this.cancel_hide();
+        this.current?.classList.remove("focused");
+        this.boardfield.board.classList.remove("focusing");
+        this.blur.classList.remove("active");
+        this.button.hidden = true;
+        this.current = null;
+        this.current_id = null;
+    }
+    place(data) {
+        const { viewport, note_h } = this.boardfield;
+        const rad = data.rotation * Math.PI / 180;
+        const x = viewport.from_logical(data.x - note_h * Math.sin(rad));
+        const y = viewport.from_logical(data.y + note_h * Math.cos(rad));
+        // A clockwise tilt drops the bottom edge toward the right; push the button down to stay clear of it
+        const clear = Math.max(0, Math.sin(rad)) * this.button.offsetWidth;
+        this.button.style.left = x + "px";
+        this.button.style.top = y + clear + "px";
+    }
+    render() {
+        const on = this.current_id !== null && this.reported.has(this.current_id);
+        this.button.textContent = on ? "Reported" : "Report";
+        this.button.classList.toggle("reported", on);
+        this.button.disabled = this.busy;
+    }
+    async toggle() {
+        const id = this.current_id;
+        if (!id || this.busy) {
+            return;
+        }
+        const was = this.reported.has(id);
+        this.busy = true;
+        this.render();
+        const res = was ? await deflag(id) : await flag(id);
+        this.busy = false;
+        if (res === 4 /* FLAG_RESULT.Failed */) {
+            this.render();
+            return;
+        }
+        if (res === 1 /* FLAG_RESULT.TakenDown */ || res === 3 /* FLAG_RESULT.Gone */) {
+            this.reported.delete(id);
+            this.save();
+            if (this.current_id === id) {
+                this.hide();
+            }
+            this.boardfield.remove_note(id);
+            return;
+        }
+        if (was) {
+            this.reported.delete(id);
+        }
+        else {
+            this.reported.add(id);
+        }
+        this.save();
+        if (this.current_id === id) {
+            this.render();
+        }
     }
 }
