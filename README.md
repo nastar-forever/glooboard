@@ -1,6 +1,4 @@
 # Glooboard: Bulletin from ~~Hell~~ Everyone
-> [!IMPORTANT]
-> Due to a... ehem, technical issues, the notes you created would only appears locally (and would not be shared) temporarily.
 
 ![alt text](./assets/readme/preview.png)
 
