@@ -4,5 +4,5 @@ compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "glooboard-notes"
-database_id = "9eff426b-ec12-4934-a7f8-19adb5c46010"
+database_name = "glooboard"
+database_id = "e7a07c17-9e59-433a-851d-b3562a228c86"

@@ -1,8 +1,27 @@
 import {API_CORS_WHITELIST, Env} from "./_base";
 import { hash_string, is_past_limit } from "./crypt";
 import { Schema_ActiveStickNoteData, delete_note, get_note, get_notes, post_note, set_note } from "./notes";
-import { Moderator, Schema_FlagRequest } from "./mod";
-import { ZodType } from "zod";
+import { Moderator } from "./mod";
+import { z, ZodType } from "zod";
+
+export const Schema_FlagRequest = z.object({
+    id: z.number().int()
+});
+export type FlagRequest = z.infer<typeof Schema_FlagRequest>;
+
+const Schema_DeleteRequest = z.object({
+    id: z.number().min(0)
+});
+
+type DeleteRequest = z.infer<typeof Schema_DeleteRequest>;
+
+type BodCheckReturn<T extends ZodType> = {
+    data: z.output<T>;
+    retresp: null;
+} | {
+    data: null;
+    retresp: Response;
+}
 
 
 const moderator = new Moderator(
@@ -53,12 +72,20 @@ function resp(data: unknown, request: Request, status = 200): Response {
     })
 }
 
-async function bodcheck<T extends ZodType>(req: Request, schema: T) {
+async function bodcheck<T extends ZodType>(req: Request, schema: T): Promise<BodCheckReturn<T>> {
+    const bad = () => ({
+        data: null,
+        retresp: resp({
+            error: "Bad Request!",
+            message: "Fields incomplete, in the wrong datatypes, or out of bounds"
+        }, req, 400)
+    });
+
     try {
         const result = schema.safeParse(await req.json());
-        return result.success ? result.data : null;
+        return result.success ? {data: result.data, retresp: null} : bad();
     } catch {
-        return null;
+        return bad();
     }
 }
 
@@ -77,7 +104,10 @@ export default {
         if (!ip) return resp({error: "Bad Request!"}, request, 400);
         const iphash = await hash_string(ip, env.CRYPT_IPHASH_SALT);
         if (await is_past_limit(env, iphash)) {
-            return resp({error: "Too many requests!"}, request, 429);
+            return resp({
+                error: "Too many requests!",
+                message: "Reached 20 RPM per IP, please wait for the next minute"
+            }, request, 429);
         }
 
 
@@ -91,26 +121,35 @@ export default {
         
         } else if (request.method === "POST") {
             if (url.pathname === "/notes/post") {
-                const data = await bodcheck(request, Schema_ActiveStickNoteData);
-
-                if (data === null) {
-                    return resp({error: "Bad Request!"}, request, 400);
-                }
+                const bcr = await bodcheck(request, Schema_ActiveStickNoteData);
+                if (bcr.data === null && bcr.retresp) return bcr.retresp;
+                const data = bcr.data;
 
                 const appropriate = await moderator.is_appropriate(env, data.title, data.author);
 
                 if (appropriate === null) {
                     console.error("Moderator can't be reached")
-                    return resp({error: "Whoops, sorry!"}, request, 500);
+                    return resp({
+                        error: "Internal server error",
+                        message: "Cannot access automatic moderator"
+                    }, request, 500);
                 };
 
-                if (!appropriate) return resp({error: "Blocked by the filter"}, request, 403); // 403 = forbidden
+                if (!appropriate.every(Boolean)) {
+                    return resp({
+                        error: "Unprocessable content",
+                        message: `${appropriate[0] ? "title" : "author"} containts inappropriate content`
+                    }, request, 422);
+                }
                 
                 const passive = await post_note(env, iphash, data);
 
                 if (!passive) {
                     console.error("Database can't be reached");
-                    return resp({error: "Whoops, sorry!"}, request, 500)
+                    return resp({
+                        error: "Internal server error",
+                        message: "Database cannot be accessed"
+                    }, request, 500)
                 };
 
                 return resp(passive, request, 200);
@@ -118,28 +157,48 @@ export default {
 
 
             if (url.pathname === "/notes/flag") {
-                const data = await bodcheck(request, Schema_FlagRequest);
-
-                if (data === null) {
-                    return resp({error: "Bad Request!"}, request, 400);
-                }
+                const bcr = await bodcheck(request, Schema_FlagRequest);
+                if (bcr.data === null && bcr.retresp) return bcr.retresp;
+                const data = bcr.data;
 
                 const note = await get_note(env, data.id);
 
                 if (!note) {
-                    return resp({error: "Unprocessable Content", details: {field: "id", message: "ID not found"}}, request, 422);
+                    return resp({
+                        error: "Unprocessable Content",
+                        message: "ID not found"
+                    }, request, 422);
                 }
 
                 const audres = await moderator.is_appropriate(env, note.title, note.author);
 
-                if (audres === false) {
+                if (audres && !audres.every(Boolean)) {
                     await delete_note(env, data.id, "", true);
 
                 } else {
                     const res = await moderator.flag(env, data.id, iphash);
-                    if (!res) return resp({error: "Forbidden, Duplicate report"}, request, 403)
+                    if (!res) return resp({
+                        error: "Forbidden",
+                        message: "Duplicate report"
+                    }, request, 403)
                 }
+                
                 return resp("OK", request, 200);
+            }
+
+
+            if (url.pathname === "/notes/delete") {
+                const bcr = await bodcheck(request, Schema_DeleteRequest);
+                if (bcr.data === null && bcr.retresp) return bcr.retresp;
+                const data = bcr.data;
+
+                const executed = await delete_note(env, data.id, iphash);
+                if (!executed) {
+                    return resp({
+                        error: "Unauthorized",
+                        message: "This note wasn't created by you"
+                    }, request, 401)
+                }
             }
         }
 

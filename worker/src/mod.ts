@@ -77,11 +77,6 @@ import { json, z } from "zod";
 //     }
 // };
 
-export const Schema_FlagRequest = z.object({
-    id: z.number().int()
-});
-
-export type FlagRequest = z.infer<typeof Schema_FlagRequest>;
 type ModmodelResponse = {results: {flagged: boolean}[]};
 
 export class Moderator {
@@ -96,13 +91,7 @@ export class Moderator {
     async is_appropriate(
         env: Env,
         ...c: string[]
-        // specific?: ViolationCategories
-    ): Promise<boolean|null> {
-        // const questions: Partial<Record<ViolationCategories, NoulQuestion>> = (
-        //     specific ? {[specific]: this.questions_set.questions[specific]}
-        //     : this.questions_set.questions
-        // );
-
+    ): Promise<boolean[]|null> {
         try {
             const responses = await Promise.all(
                 c.map((content) => fetch(this.model_url, {
@@ -123,10 +112,7 @@ export class Moderator {
                 responses.map((r) => r.json<ModmodelResponse>())
             );
 
-            // console.log(JSON.stringify(bodies, null, 2));
-
-            const flagged = bodies.some((body) => body.results[0].flagged);
-            return !flagged;
+            return bodies.map((body) => !body.results[0].flagged);
         } catch {
             return null;
         }

@@ -20,7 +20,6 @@ export const Schema_PassiveStickNoteData = Schema_ActiveStickNoteData.extend({
 
 export type PassiveStickNoteData = z.infer<typeof Schema_PassiveStickNoteData>
 
-
 interface NoteRow {
     readonly id: string;
     readonly title: string;
