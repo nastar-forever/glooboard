@@ -401,7 +401,7 @@ button:active {
     padding: 0.2rem 0.8rem;
     font-size: 0.8rem;
     transform-origin: top left;
-    transform: rotate(var(--rotation)) translateY(5px); /* gap along the note's own down axis */
+    transform: rotate(var(--rotation)) translateY(5px, calc(-100% - 5px)); /* gap along the note's own down axis */
 }
 
 .report-bttn[hidden] {
