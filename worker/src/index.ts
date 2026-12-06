@@ -138,7 +138,7 @@ export default {
                 if (!appropriate.every(Boolean)) {
                     return resp({
                         error: "Unprocessable content",
-                        message: `${appropriate[0] ? "title" : "author"} containts inappropriate content`
+                        message: `${appropriate[0] ? "author" : "title"} containts inappropriate content`
                     }, request, 422);
                 }
                 
