@@ -117,7 +117,7 @@ export default {
                 const since = Number(url.searchParams.get("since") ?? 0);
                 const notes = await get_notes(env, Number.isFinite(since) ? since : 0);
 
-                return ok();
+                return ok(notes);
             }
         
         } else if (request.method === "POST") {
