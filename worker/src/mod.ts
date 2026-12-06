@@ -1,6 +1,4 @@
 import { Env, MOD_FLAGS_TRESHOLD, MOD_SERVER_URL as MOD_MODEL_URL } from "./_base";
-import { ChoiceQuestion, noul, NoulQuestion, score, ScoreQuestion } from "@typesafe-ai/sdk";
-import { json, z } from "zod";
 
 // type NoulAnswer = {
 //     type: "noul";
@@ -78,6 +76,11 @@ import { json, z } from "zod";
 // };
 
 type ModmodelResponse = {results: {flagged: boolean}[]};
+export enum ModeratorFlagResult {
+    TakenDown,
+    Processed,
+    Unprocessed
+}
 
 export class Moderator {
     constructor (
@@ -119,13 +122,25 @@ export class Moderator {
     }
 
 
-    async flag(env: Env, id: number, iphash: string): Promise<boolean> {
+    async flag(env: Env, id: number, iphash: string): Promise<ModeratorFlagResult> {
         const val = await this.flagger(env, iphash, id);
 
-        if (val.includes(iphash)) return false;
-        if (val.length + 1 >= this.flags_treshold) await this.destroyer(env, iphash, id);
+        if (val.includes(iphash)) return ModeratorFlagResult.Unprocessed;
+        if (val.length + 1 >= this.flags_treshold) {
+            await this.destroyer(env, iphash, id);
+            return ModeratorFlagResult.TakenDown;
+        }
 
         await this.flagger(env, iphash, id, [...val, iphash]);
-        return true;
+        return ModeratorFlagResult.Processed;
+    }
+
+    async deflag(env: Env, id: number, iphash: string): Promise<ModeratorFlagResult> {
+        const val = await this.flagger(env, iphash, id);
+        const including = val.includes(iphash);
+
+        await this.flagger(env, iphash, id, val.filter((x) => x !== iphash));
+        
+        return including ? ModeratorFlagResult.Processed : ModeratorFlagResult.Unprocessed;
     }
 }

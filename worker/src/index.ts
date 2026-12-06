@@ -1,7 +1,7 @@
 import {API_CORS_WHITELIST, Env} from "./_base";
 import { hash_string, is_past_limit } from "./crypt";
 import { Schema_ActiveStickNoteData, delete_note, get_note, get_notes, post_note, set_note } from "./notes";
-import { Moderator } from "./mod";
+import { Moderator, ModeratorFlagResult } from "./mod";
 import { z, ZodType } from "zod";
 
 export const Schema_FlagRequest = z.object({
@@ -60,7 +60,7 @@ function get_cors(request: Request) {
     return cors;
 }
 
-function resp(data: unknown, request: Request, status = 200): Response {
+function resp(data: any, request: Request, status = 200): Response {
     const cors = get_cors(request);
 
     return new Response(JSON.stringify(data), {
@@ -94,6 +94,7 @@ export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url);
         const ip = request.headers.get("CF-Connecting-IP");
+        const ok = (msg: any = "") => resp(msg, request, 200);
 
         // idk what's this but sounds important enough
         if (request.method === "OPTIONS") {
@@ -116,7 +117,7 @@ export default {
                 const since = Number(url.searchParams.get("since") ?? 0);
                 const notes = await get_notes(env, Number.isFinite(since) ? since : 0);
 
-                return resp(notes, request, 200);
+                return ok();
             }
         
         } else if (request.method === "POST") {
@@ -152,38 +153,54 @@ export default {
                     }, request, 500)
                 };
 
-                return resp(passive, request, 200);
+                return ok();
             }
 
 
-            if (url.pathname === "/notes/flag") {
+            if (url.pathname === "/notes/flag" || url.pathname === "/notes/deflag") {
                 const bcr = await bodcheck(request, Schema_FlagRequest);
                 if (bcr.data === null && bcr.retresp) return bcr.retresp;
                 const data = bcr.data;
 
                 const note = await get_note(env, data.id);
-
                 if (!note) {
                     return resp({
-                        error: "Unprocessable Content",
+                        error: "Unprocessable content",
                         message: "ID not found"
                     }, request, 422);
                 }
+                
+                if (url.pathname === "/notes/flag") {
+                    const audres = await moderator.is_appropriate(env, note.title, note.author);
 
-                const audres = await moderator.is_appropriate(env, note.title, note.author);
+                    if (audres && !audres.every(Boolean)) {
+                        await delete_note(env, data.id, "", true);
+                        return ok({
+                            taken_down: true
+                        })
+                    } else {
+                        const res = await moderator.flag(env, data.id, iphash);
+                        if (res === ModeratorFlagResult.Unprocessed) return resp({
+                            error: "Forbidden",
+                            message: "Duplicate report"
+                        }, request, 403)
 
-                if (audres && !audres.every(Boolean)) {
-                    await delete_note(env, data.id, "", true);
+                        return ok({
+                            taken_down: res === ModeratorFlagResult.TakenDown
+                        });
+                    }
+
 
                 } else {
-                    const res = await moderator.flag(env, data.id, iphash);
-                    if (!res) return resp({
-                        error: "Forbidden",
-                        message: "Duplicate report"
-                    }, request, 403)
-                }
-                
-                return resp("OK", request, 200);
+                    const res = await moderator.deflag(env, data.id, iphash);
+                    return res !== ModeratorFlagResult.Unprocessed ? ok({
+                            taken_down: false
+                        }
+                    ) : resp({
+                        error: "Unprocessable content",
+                        message: "You're not flagging this note"
+                    }, request, 422)
+                }            
             }
 
 
@@ -196,9 +213,11 @@ export default {
                 if (!executed) {
                     return resp({
                         error: "Unauthorized",
-                        message: "This note wasn't created by you"
+                        message: "Note not found or not created by you"
                     }, request, 401)
                 }
+
+                return ok();
             }
         }
 

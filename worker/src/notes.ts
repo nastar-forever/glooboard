@@ -169,6 +169,7 @@ export async function delete_note(env: Env, id: number, iphash: string = "", aut
         ).bind(id).run()
     }
 
+    console.log(row.meta.changes);
     return row.meta.changes > 0;
 }
 
