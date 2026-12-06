@@ -394,7 +394,7 @@ button:active {
     pointer-events: none;
 }
 
-.report-btn {
+.report-bttn {
     --rotation: 0deg;
     position: absolute;
     z-index: 3;
@@ -404,17 +404,17 @@ button:active {
     transform: rotate(var(--rotation)) translateY(5px); /* gap along the note's own down axis */
 }
 
-.report-btn[hidden] {
+.report-bttn[hidden] {
     display: none;
 }
 
-.report-btn.reported {
+.report-bttn.reported {
     background-color: var(--special-color);
     outline-color: var(--special-color);
     color: white;
 }
 
-.report-btn:disabled {
+.report-bttn:disabled {
     opacity: 0.6;
 }
 
