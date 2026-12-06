@@ -1,5 +1,4 @@
-import { NodeBuilderFlags } from "typescript/unstable/sync";
-import { post, POST_RESULT, sanitize_classes, StickNoteData, TIMEOUT_MS } from "./api.js";
+import { post, POST_RESULT, sanitize_classes, ActiveStickNoteData, PassiveStickNoteData, TIMEOUT_MS, get_board } from "./api.js";
 
 export interface Rect {
     x: number;
@@ -35,6 +34,11 @@ export function retrieve_all<T extends Element>(
     }
 
     return elements;
+}
+
+function same_note(a: ActiveStickNoteData, b: ActiveStickNoteData): boolean {
+    return a.author === b.author && a.title === b.title &&
+        a.x === b.x && a.y === b.y && a.rotation === b.rotation;
 }
 
 export function is_colliding(a: Rect, b: Rect): boolean {
@@ -99,12 +103,14 @@ export interface NoteCreatorReturn {
 export type NoteCreator = () => NoteCreatorReturn;
 
 export class BoardField {
-    private notes: StickNoteData[] = [];
+    private notes: PassiveStickNoteData[] = [];
     public holding_note_el: HTMLElement|null = null;
     public holding_title_el: HTMLElement|null = null;
-    public holding_note: StickNoteData|null = null;
+    public holding_note: ActiveStickNoteData|null = null;
     private rotation: number = 0;
     public placeable: boolean = false;
+    private known_ids = new Set<string>();
+    private last_sync: number = 0;
 
     constructor(
         readonly viewport: Viewport,
@@ -117,7 +123,7 @@ export class BoardField {
         readonly placed_classes: string[],
         readonly rejected_classes: string[],
         readonly typing_classes: string[] = ["typing"],
-        readonly whitelist_zones: Rect[] = [],      // IN LOGICAL
+        readonly whitelist_zones: Rect[] = [], // IN LOGICAL
         readonly blacklist_zones: Rect[] = [], // IN LOGICAL
         readonly max_title_length: number = 37,
         public rotation_sens = 15,             // degrees per wheel notch
@@ -129,7 +135,7 @@ export class BoardField {
         }
     }
 
-    apply_note_data(elements: NoteCreatorReturn, data: StickNoteData) {
+    apply_note_data(elements: NoteCreatorReturn, data: ActiveStickNoteData) {
         elements.authordiv.textContent = data.author;
         elements.titlediv.textContent = data.title;
         elements.notediv.style.setProperty("--rotation", data.rotation + "deg");
@@ -163,7 +169,7 @@ export class BoardField {
         );
     }
     
-    hand_note(note: StickNoteData, x: number, y: number): boolean {
+    hand_note(note: ActiveStickNoteData, x: number, y: number): boolean {
         if (this.holding_note_el) {
             return false;
         }
@@ -231,7 +237,7 @@ export class BoardField {
         const el = this.holding_note_el;
         const data = this.holding_note;
         this.release();
-        
+
         el.classList.remove(...this.holding_classes);
         el.classList.add(...this.pending_classes);
         el.style.setProperty("--timeout", TIMEOUT_MS + "ms");
@@ -239,17 +245,24 @@ export class BoardField {
         const controller = new AbortController();
         const timeout_id = setTimeout(() => {controller.abort()}, TIMEOUT_MS);
 
+        let res = POST_RESULT.Failed;
         try {
-            const res = await post(data, controller);
-            el.classList.add(...(res == POST_RESULT.Rejected ? this.rejected_classes : this.placed_classes));
-
+            res = await post(data, controller);
         } catch (err) {
             console.error(err);
-            el.classList.add(...this.placed_classes);
-
         } finally {
-            el.classList.remove(...this.pending_classes);
             clearTimeout(timeout_id);
+        }
+
+        el.classList.add(...(res === POST_RESULT.Rejected ? this.rejected_classes : this.placed_classes));
+        el.classList.remove(...this.pending_classes);
+
+        if (res === POST_RESULT.Success) {
+            try {
+                await this.sync(data);
+            } catch (err) {
+                console.error(err);
+            }
         }
     }
 
@@ -299,8 +312,8 @@ export class BoardField {
     }
 
 
-    private _init_note_els(notes: StickNoteData[]) {
-        const notes_el = notes.map((dt) => this.create_note());
+    private _init_note_els(notes: PassiveStickNoteData[]) {
+        const notes_el = notes.map(() => this.create_note());
         notes_el.forEach((el, i) => {
             this.board.appendChild(el.notediv);
             this.apply_note_data(el, notes[i])
@@ -339,14 +352,42 @@ export class BoardField {
     }
 
     
-    set_notes(notes: StickNoteData[]) {
-        this.notes = notes;
+    private register(notes: PassiveStickNoteData[]) {
+        for (const n of notes) {
+            this.known_ids.add(n.id);
+            this.notes.push(n);
+        }
+    }
+
+    set_notes(notes: PassiveStickNoteData[]) {
+        this.notes = [];
+        this.known_ids.clear();
+        this.register(notes);
         this._init_note_els(notes);
     }
 
-    extend_notes(notes: StickNoteData[]) {
-        this.notes.push(...notes);
+    extend_notes(notes: PassiveStickNoteData[]) {
+        this.register(notes);
         this._init_note_els(notes);
+    }
+
+
+    async sync(posted?: ActiveStickNoteData) {
+        const all = await get_board(this.last_sync);
+        if (all.length) {
+            this.last_sync = Math.max(...all.map((note) => note.created_at));
+        }
+
+        const fresh = all.filter((note) => !this.known_ids.has(note.id));
+        const mine = posted ? fresh.find(
+            (note) => same_note(note, posted)
+        ) : undefined;
+
+        if (mine) {
+            this.register([mine]);
+        }
+
+        this.extend_notes(fresh.filter((note) => note !== mine));
     }
 }
 

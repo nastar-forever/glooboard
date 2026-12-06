@@ -1,4 +1,4 @@
-import { post, TIMEOUT_MS } from "./api.js";
+import { post, sanitize_classes, TIMEOUT_MS, get_board } from "./api.js";
 ;
 export function retrieve(selector) {
     const element = document.querySelector(selector);
@@ -18,6 +18,10 @@ export function retrieve_all(selector, buffer) {
         });
     }
     return elements;
+}
+function same_note(a, b) {
+    return a.author === b.author && a.title === b.title &&
+        a.x === b.x && a.y === b.y && a.rotation === b.rotation;
 }
 export function is_colliding(a, b) {
     return (a.x >= b.x && a.x + a.w <= b.x + b.w &&
@@ -86,6 +90,8 @@ export class BoardField {
     holding_note = null;
     rotation = 0;
     placeable = false;
+    known_ids = new Set();
+    last_sync = 0;
     constructor(viewport, board, button, create_note, holding_classes, cannot_place_classes, pending_classes, placed_classes, rejected_classes, typing_classes = ["typing"], whitelist_zones = [], // IN LOGICAL
     blacklist_zones = [], // IN LOGICAL
     max_title_length = 37, rotation_sens = 15, // degrees per wheel notch
@@ -115,6 +121,8 @@ export class BoardField {
         elements.authordiv.textContent = data.author;
         elements.titlediv.textContent = data.title;
         elements.notediv.style.setProperty("--rotation", data.rotation + "deg");
+        elements.notediv.style.setProperty("--x", String(data.x));
+        elements.notediv.style.setProperty("--y", String(data.y));
         elements.notediv.classList.add(...data.classes);
     }
     release(remove = false) {
@@ -151,7 +159,7 @@ export class BoardField {
         this.holding_note_el.classList.add(...this.holding_classes);
         this.board.appendChild(this.holding_note_el);
         this.update_pos(x, y);
-        this.holding_note.classes = [...this.holding_note_el.classList.values()];
+        this.holding_note.classes = sanitize_classes([...this.holding_note_el.classList.values()]);
         crret.titlediv.contentEditable = "plaintext-only";
         crret.titlediv.addEventListener("input", () => { this.sync_title(); });
         this.begin_typing();
@@ -165,7 +173,7 @@ export class BoardField {
         this.holding_note_el.style.setProperty("--rotation", this.rotation + "deg");
     }
     update_pos(clientX, clientY) {
-        if (!this.holding_note_el) {
+        if (!this.holding_note_el || !this.holding_note) {
             return;
         }
         const bbound = this.board.getBoundingClientRect();
@@ -177,6 +185,8 @@ export class BoardField {
         else {
             this.holding_note_el.classList.add(...this.cannot_place_classes);
         }
+        this.holding_note.x = x;
+        this.holding_note.y = y;
         this.holding_note_el.style.setProperty("--x", String(x));
         this.holding_note_el.style.setProperty("--y", String(y));
     }
@@ -192,17 +202,25 @@ export class BoardField {
         el.style.setProperty("--timeout", TIMEOUT_MS + "ms");
         const controller = new AbortController();
         const timeout_id = setTimeout(() => { controller.abort(); }, TIMEOUT_MS);
+        let res = 1 /* POST_RESULT.Failed */;
         try {
-            const res = await post(data, controller);
-            el.classList.add(...(res == 2 /* POST_RESULT.Rejected */ ? this.rejected_classes : this.placed_classes));
+            res = await post(data, controller);
         }
         catch (err) {
             console.error(err);
-            el.classList.add(...this.placed_classes);
         }
         finally {
-            el.classList.remove(...this.pending_classes);
             clearTimeout(timeout_id);
+        }
+        el.classList.add(...(res === 2 /* POST_RESULT.Rejected */ ? this.rejected_classes : this.placed_classes));
+        el.classList.remove(...this.pending_classes);
+        if (res === 0 /* POST_RESULT.Success */) {
+            try {
+                await this.sync(data);
+            }
+            catch (err) {
+                console.error(err);
+            }
         }
     }
     /// TYPING HANDLING
@@ -240,7 +258,7 @@ export class BoardField {
         this.holding_note.title = clean;
     }
     _init_note_els(notes) {
-        const notes_el = notes.map((dt) => this.create_note());
+        const notes_el = notes.map(() => this.create_note());
         notes_el.forEach((el, i) => {
             this.board.appendChild(el.notediv);
             this.apply_note_data(el, notes[i]);
@@ -272,13 +290,33 @@ export class BoardField {
         }
         return false;
     }
+    register(notes) {
+        for (const n of notes) {
+            this.known_ids.add(n.id);
+            this.notes.push(n);
+        }
+    }
     set_notes(notes) {
-        this.notes = notes;
+        this.notes = [];
+        this.known_ids.clear();
+        this.register(notes);
         this._init_note_els(notes);
     }
     extend_notes(notes) {
-        this.notes.push(...notes);
+        this.register(notes);
         this._init_note_els(notes);
+    }
+    async sync(posted) {
+        const all = await get_board(this.last_sync);
+        if (all.length) {
+            this.last_sync = Math.max(...all.map((note) => note.created_at));
+        }
+        const fresh = all.filter((note) => !this.known_ids.has(note.id));
+        const mine = posted ? fresh.find((note) => same_note(note, posted)) : undefined;
+        if (mine) {
+            this.register([mine]);
+        }
+        this.extend_notes(fresh.filter((note) => note !== mine));
     }
 }
 export class MouseFollower {

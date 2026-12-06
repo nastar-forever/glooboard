@@ -15,7 +15,8 @@ export type ActiveStickNoteData = z.infer<typeof Schema_ActiveStickNoteData>;
 
 export const Schema_PassiveStickNoteData = Schema_ActiveStickNoteData.extend({
     id: z.string(),
-    down_flags: z.array(z.string())
+    down_flags: z.array(z.string()),
+    created_at: z.number()
 })
 
 export type PassiveStickNoteData = z.infer<typeof Schema_PassiveStickNoteData>
@@ -150,7 +151,8 @@ export async function post_note(env: Env, iphash: string, note: ActiveStickNoteD
     return {
         ...note,
         down_flags: [],
-        id: String(result.meta.last_row_id)
+        id: String(result.meta.last_row_id),
+        created_at: now
     };
 }
 
