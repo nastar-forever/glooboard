@@ -402,12 +402,18 @@ button:active {
     font-size: 0.8rem;
     border-radius: 0.1rem;
     transform-origin: top left;
-    transform: rotate(var(--rotation)) translate(5px, calc(-100% - 5px)); /* gap along the note's own down axis */
+
+    --base: rotate(var(--rotation)) translate(5px, calc(-100% - 5px));
+    transform: var(--base);
 }
 
 .report-bttn:active {
-    transform: scale(1.002) rotate(var(--rotation)) translate(5px, calc(-100% - 5px));
+    transform: scale(1.002) var(--base);
 }
+
+/* .report-bttn:active {
+    transform: scale(1.002) rotate(var(--rotation)) translate(5px, calc(-100% - 5px));
+} */
 
 .report-bttn[hidden] {
     display: none;
