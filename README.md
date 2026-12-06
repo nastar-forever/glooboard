@@ -6,11 +6,11 @@ Introducing you to: Glooboard. Project made to allow everyone minds to be shared
 
 Fear not about inappropriate things, as future update aims to filter inappropriate contents (planned) via AI classification and report system!
 
-> [!NOTE]
-> Referring to previous important notice, the filters itself is not on yet because the global-shared feature itself is not done yet.
+> [!IMPORTANT]
+> Although filtration AI has been implemented, but please be careful with what you say, as the AI itself not perfect.
 
 # How this was built
-Typed in TypeScript with Visual Studio Code and Live Server plugin. The API itself uses [HackClub Nest](https://hackclub.app/) (although not yet implemented because my application is still pending for a review), thanks HackClub!
+Typed in TypeScript with Visual Studio Code and Live Server plugin. The API itself uses Cloudflare Worker as the bckend.
 
 # How to try it
 Simple! Just head out to http://nastar-forever.github.io/glooboard/.
