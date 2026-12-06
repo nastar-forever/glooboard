@@ -372,6 +372,7 @@ export class ReportController {
     boardfield;
     button;
     blur;
+    board_blur;
     enabled;
     storage_key;
     grace_ms;
@@ -380,10 +381,11 @@ export class ReportController {
     busy = false;
     hide_timer;
     reported;
-    constructor(boardfield, button, blur, enabled = () => true, storage_key = "glooboard:reported", grace_ms = 120) {
+    constructor(boardfield, button, blur, board_blur, enabled = () => true, storage_key = "glooboard:reported", grace_ms = 120) {
         this.boardfield = boardfield;
         this.button = button;
         this.blur = blur;
+        this.board_blur = board_blur;
         this.enabled = enabled;
         this.storage_key = storage_key;
         this.grace_ms = grace_ms;
@@ -444,6 +446,7 @@ export class ReportController {
         note.classList.add("focused");
         this.boardfield.board.classList.add("focusing");
         this.blur.classList.add("active");
+        this.board_blur.classList.add("active");
         this.render();
         this.button.hidden = false;
         this.place(data); // after unhiding, so offsetWidth is measurable
@@ -453,6 +456,7 @@ export class ReportController {
         this.current?.classList.remove("focused");
         this.boardfield.board.classList.remove("focusing");
         this.blur.classList.remove("active");
+        this.board_blur.classList.remove("active");
         this.button.hidden = true;
         this.current = null;
         this.current_id = null;
@@ -460,12 +464,9 @@ export class ReportController {
     place(data) {
         const { viewport, note_h } = this.boardfield;
         const rad = data.rotation * Math.PI / 180;
-        const x = viewport.from_logical(data.x - note_h * Math.sin(rad));
-        const y = viewport.from_logical(data.y + note_h * Math.cos(rad));
-        // A clockwise tilt drops the bottom edge toward the right; push the button down to stay clear of it
-        const clear = Math.max(0, Math.sin(rad)) * this.button.offsetWidth;
-        this.button.style.left = x + "px";
-        this.button.style.top = y + clear + "px";
+        this.button.style.left = viewport.from_logical(data.x - note_h * Math.sin(rad)) + "px";
+        this.button.style.top = viewport.from_logical(data.y + note_h * Math.cos(rad)) + "px";
+        this.button.style.setProperty("--rotation", data.rotation + "deg");
     }
     render() {
         const on = this.current_id !== null && this.reported.has(this.current_id);

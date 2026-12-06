@@ -14,6 +14,7 @@ const post_prev_content = retrieve("#postit-content-div");
 const controls_guide = retrieve("#hint-controls");
 const report_bttn_el = retrieve("#report-bttn");
 const screen_blur_el = retrieve("#overpage-screenblur");
+const board_blur_el = retrieve("#board-blur");
 const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 const cgbound = controls_guide.getBoundingClientRect();
 const controls_guide_follower = new MouseFollower(controls_guide, -cgbound.width, -cgbound.height);
@@ -52,7 +53,7 @@ let active_posting = true;
 new ResizeObserver(() => {
     viewport.resize(boardfield_el.clientWidth, boardfield_el);
 }).observe(boardfield_el);
-const reporter = new ReportController(boardfield, report_bttn_el, screen_blur_el, () => active_posting && !boardfield.holding_note_el);
+const reporter = new ReportController(boardfield, report_bttn_el, screen_blur_el, board_blur_el, () => active_posting && !boardfield.holding_note_el);
 newnote_bttn.addEventListener("click", (event) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
     controls_guide_follower.show(true);

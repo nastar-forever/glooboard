@@ -19,7 +19,9 @@ const post_prev_content = retrieve<HTMLElement>("#postit-content-div");
 
 const controls_guide = retrieve<HTMLElement>("#hint-controls");
 const report_bttn_el = retrieve<HTMLButtonElement>("#report-bttn");
+
 const screen_blur_el = retrieve<HTMLElement>("#overpage-screenblur");
+const board_blur_el = retrieve<HTMLElement>("#board-blur")
 
 const bfrect_real = bound_to_rect(boardfield_el.getBoundingClientRect());
 const cgbound = controls_guide.getBoundingClientRect();
@@ -90,6 +92,7 @@ const reporter = new ReportController(
     boardfield,
     report_bttn_el,
     screen_blur_el,
+    board_blur_el,
     () => active_posting && !boardfield.holding_note_el
 )
 
