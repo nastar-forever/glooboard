@@ -2,6 +2,7 @@ import { choice, rand_int } from "./helpers.js";
 ;
 export const INTERFACE_VERSION_LATEST = 0;
 export const TIMEOUT_MS = 10_000;
+export const SYNC_INTERVAL_MS = 15_000;
 export const SERVER_URL = "https://glooboard-api.dzms-cuy.workers.dev";
 export const ALLOWED_NOTE_CLASSES = [
     "variant-a", "variant-b"

@@ -16,7 +16,7 @@ export const API_CANVAS_WIDTH = 1080;
 export const API_CANVAS_HEIGHT = 472.5;
 
 export const API_MAX_NOTES_RETURN = 500;
-export const API_MAX_RPM = 20; // per minute
+export const API_MAX_RPM = 32; // per minute
 
 export const API_CORS_WHITELIST = new Set([
     "https://nastar-forever.github.io"

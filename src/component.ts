@@ -110,7 +110,10 @@ export class BoardField {
     private rotation: number = 0;
     public placeable: boolean = false;
     private known_ids = new Set<string>();
+
     private last_sync: number = 0;
+    private pending_posts: ActiveStickNoteData[] = [];
+    private sync_queue: Promise<unknown> = Promise.resolve();
 
     constructor(
         readonly viewport: Viewport,
@@ -245,6 +248,8 @@ export class BoardField {
         const controller = new AbortController();
         const timeout_id = setTimeout(() => {controller.abort()}, TIMEOUT_MS);
 
+        this.pending_posts.push(data);
+
         let res = POST_RESULT.Failed;
         try {
             res = await post(data, controller);
@@ -254,12 +259,16 @@ export class BoardField {
             clearTimeout(timeout_id);
         }
 
+        if (res !== POST_RESULT.Success) {
+            this.pending_posts = this.pending_posts.filter((post) => post !== data);
+        }
+
         el.classList.add(...(res === POST_RESULT.Rejected ? this.rejected_classes : this.placed_classes));
         el.classList.remove(...this.pending_classes);
 
         if (res === POST_RESULT.Success) {
             try {
-                await this.sync(data);
+                await this.sync();
             } catch (err) {
                 console.error(err);
             }
@@ -372,22 +381,30 @@ export class BoardField {
     }
 
 
-    async sync(posted?: ActiveStickNoteData) {
+    private async _sync() {
         const all = await get_board(this.last_sync);
         if (all.length) {
-            this.last_sync = Math.max(...all.map((note) => note.created_at));
+            this.last_sync = Math.max(...all.map((n) => n.created_at));
+        }
+        const fresh = all.filter((n) => !this.known_ids.has(n.id));
+
+        const own: PassiveStickNoteData[] = [];
+        for (const n of fresh) {
+            const i = this.pending_posts.findIndex((p) => same_note(n, p));
+            if (i !== -1) {
+                this.pending_posts.splice(i, 1);
+                own.push(n);
+            }
         }
 
-        const fresh = all.filter((note) => !this.known_ids.has(note.id));
-        const mine = posted ? fresh.find(
-            (note) => same_note(note, posted)
-        ) : undefined;
+        this.register(own);
+        this.extend_notes(fresh.filter((n) => !own.includes(n)));
+    }
 
-        if (mine) {
-            this.register([mine]);
-        }
-
-        this.extend_notes(fresh.filter((note) => note !== mine));
+    sync(): Promise<void> {
+        const run = this.sync_queue.then(() => this._sync());
+        this.sync_queue = run.catch(() => {});
+        return run;
     }
 }
 

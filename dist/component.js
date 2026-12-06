@@ -92,6 +92,8 @@ export class BoardField {
     placeable = false;
     known_ids = new Set();
     last_sync = 0;
+    pending_posts = [];
+    sync_queue = Promise.resolve();
     constructor(viewport, board, button, create_note, holding_classes, cannot_place_classes, pending_classes, placed_classes, rejected_classes, typing_classes = ["typing"], whitelist_zones = [], // IN LOGICAL
     blacklist_zones = [], // IN LOGICAL
     max_title_length = 37, rotation_sens = 15, // degrees per wheel notch
@@ -202,6 +204,7 @@ export class BoardField {
         el.style.setProperty("--timeout", TIMEOUT_MS + "ms");
         const controller = new AbortController();
         const timeout_id = setTimeout(() => { controller.abort(); }, TIMEOUT_MS);
+        this.pending_posts.push(data);
         let res = 1 /* POST_RESULT.Failed */;
         try {
             res = await post(data, controller);
@@ -212,11 +215,14 @@ export class BoardField {
         finally {
             clearTimeout(timeout_id);
         }
+        if (res !== 0 /* POST_RESULT.Success */) {
+            this.pending_posts = this.pending_posts.filter((post) => post !== data);
+        }
         el.classList.add(...(res === 2 /* POST_RESULT.Rejected */ ? this.rejected_classes : this.placed_classes));
         el.classList.remove(...this.pending_classes);
         if (res === 0 /* POST_RESULT.Success */) {
             try {
-                await this.sync(data);
+                await this.sync();
             }
             catch (err) {
                 console.error(err);
@@ -306,17 +312,27 @@ export class BoardField {
         this.register(notes);
         this._init_note_els(notes);
     }
-    async sync(posted) {
+    async _sync() {
         const all = await get_board(this.last_sync);
         if (all.length) {
-            this.last_sync = Math.max(...all.map((note) => note.created_at));
+            this.last_sync = Math.max(...all.map((n) => n.created_at));
         }
-        const fresh = all.filter((note) => !this.known_ids.has(note.id));
-        const mine = posted ? fresh.find((note) => same_note(note, posted)) : undefined;
-        if (mine) {
-            this.register([mine]);
+        const fresh = all.filter((n) => !this.known_ids.has(n.id));
+        const own = [];
+        for (const n of fresh) {
+            const i = this.pending_posts.findIndex((p) => same_note(n, p));
+            if (i !== -1) {
+                this.pending_posts.splice(i, 1);
+                own.push(n);
+            }
         }
-        this.extend_notes(fresh.filter((note) => note !== mine));
+        this.register(own);
+        this.extend_notes(fresh.filter((n) => !own.includes(n)));
+    }
+    sync() {
+        const run = this.sync_queue.then(() => this._sync());
+        this.sync_queue = run.catch(() => { });
+        return run;
     }
 }
 export class MouseFollower {

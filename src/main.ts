@@ -1,4 +1,4 @@
-import { blank_sticknote } from "./api.js";
+import { blank_sticknote, SYNC_INTERVAL_MS } from "./api.js";
 import { BoardField, bound_to_rect, MouseFollower, new_rect, NoteCreatorReturn, retrieve, Viewport } from "./component.js";
 
 
@@ -67,8 +67,16 @@ const boardfield = new BoardField(
     [new_rect(0, 0, LOGICAL_W, LOGICAL_H)]
 );
 
+boardfield.sync().catch(console.error);
+
 
 // EVENT LISTENERS (+ ResizeObserver)
+setInterval(() => {
+    if (!document.hidden) {
+        boardfield.sync().catch(console.error);
+    }
+}, SYNC_INTERVAL_MS)
+
 let active_posting = true;
 
 new ResizeObserver(() => {
@@ -79,6 +87,12 @@ newnote_bttn.addEventListener("click", (event: MouseEvent) => {
     boardfield.hand_note(blank_sticknote(), event.clientX, event.clientY);
     controls_guide_follower.show(true);
 });
+
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+        boardfield.sync().catch(console.error);
+    }
+})
 
 document.addEventListener("mousemove", (event: MouseEvent) => {
     if (!active_posting) {
