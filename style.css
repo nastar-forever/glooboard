@@ -482,3 +482,14 @@ button:active {
     background-color: var(--special-color);
     outline-color: var(--special-color);
 } */
+
+
+
+
+
+
+
+
+.always-hidden {
+    display: none;
+}
