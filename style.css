@@ -64,6 +64,33 @@ button:active {
     color: var(--d-color);
 }
 
+
+.screen-blur {
+    display: none;
+    position: fixed;
+    inset: 0;
+    
+    width: 100vw;
+    height: 100vh;
+
+    z-index: 2;
+    background-color: transparent;
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+    opacity: 0;
+
+    transition: display 0.2s allow-discrete, opacity 0.2s ease, background 0.2s ease, backdrop-filter 0.2s ease, -webkit-backdrop-filter 0.2s ease;
+}
+
+.screen-blur.active {
+    display: block;
+    background-color: rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(1vh);
+    -webkit-backdrop-filter: blur(1vh);
+    opacity: 1;
+}
+
+
 /* TITLES */
 .mainscreen-title {
     margin-top: 1rem;

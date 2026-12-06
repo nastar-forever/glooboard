@@ -2,7 +2,6 @@ import {choice, rand_int} from "./helpers.js"
 
 export interface StickNoteData {
     readonly interface_version: number;
-    readonly id: number,
     title: string;
     readonly author: string;
     classes: string[];
@@ -37,10 +36,9 @@ export function async_delay(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export function reserve_sticknote(): StickNoteData {
+export function blank_sticknote(): StickNoteData {
     return {
         interface_version: INTERFACE_VERSION_LATEST,
-        id: 2**53,
         title: "Lorem ipsum",
         author: "@anonymous",
         x: 0,
@@ -51,7 +49,7 @@ export function reserve_sticknote(): StickNoteData {
 }
 
 export function get_board(sincetime?: number): StickNoteData[] {
-    return [reserve_sticknote()];
+    return [blank_sticknote()];
 }
 
 export async function post(sticknote: StickNoteData, controller: AbortController): Promise<POST_RESULT> {
