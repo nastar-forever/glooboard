@@ -3,6 +3,7 @@ name: Cloudflare Worker Deploy
 on:
     push:
         branches: [main]
+        paths: [worker/**]
 
 jobs:
     deploy:
