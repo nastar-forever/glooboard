@@ -10,7 +10,7 @@ Fear not about inappropriate things, as future update aims to filter inappropria
 > Although filtration AI has been implemented, but please be careful with what you say, as the AI itself not perfect.
 
 # How this was built
-Typed in TypeScript with Visual Studio Code and Live Server plugin. The API itself uses Cloudflare Worker as the bckend.
+Typed in TypeScript with Visual Studio Code and Live Server plugin. The API itself uses Cloudflare Worker as the backend.
 
 About the filter, it uses [HackClub AI moderation model](https://docs.ai.hackclub.com/api/moderations.html). In addition, there's a report system, which behave as the following:
 1. When a person report a note, the AI would re-review the note. If it realizes that the note content or author name is inappropriate, then the note would instantly be taken down.
